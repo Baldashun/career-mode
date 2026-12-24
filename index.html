@@ -1,0 +1,2535 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Career Mode da Tavolo Online</title>
+  <meta name="claude:search" content="Gioco di carriera calcistica da tavolo, da giocare online con gli amici in una stanza condivisa. Si crea il proprio calciatore, si tirano dadi e si gira la ruota dei club stagione dopo stagione, con classifica e votazioni. Simile a una Career Mode di FIFA giocata a turni.">
+  <meta name="color-scheme" content="dark">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <!-- Font Inter & Oswald per un look sportivo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome per icone -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            pitch: {
+              950: '#0a0a0a',
+              900: '#111111',
+              800: '#1a1a1a',
+              700: '#262626',
+              600: '#333333'
+            },
+            gold: {
+              400: '#ef4444',
+              500: '#dc2626',
+              600: '#b91c1c'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Oswald', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      padding-top: env(safe-area-inset-top, 0px);
+      background-color: #0a0a0a;
+      color: #f3f4f6;
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-display {
+      font-family: 'Oswald', sans-serif;
+      letter-spacing: 0.03em;
+    }
+    /* Custom scrollbar discreta */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #111111;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #333333;
+      border-radius: 999px;
+    }
+    /* Animazione morbida per i tab e le ruote */
+    .wheel-spin {
+      transition: transform 2.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(26, 26, 26, 0.92), rgba(17, 17, 17, 0.96));
+      border: 1px solid rgba(220, 38, 38, 0.22);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .gold-border {
+      border: 1px solid rgba(220, 38, 38, 0.55);
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+      color: #0a0a0a;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(220, 38, 38, 0.28);
+    }
+    .btn-gold:hover {
+      filter: brightness(1.06);
+    }
+    .btn-gold:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+    .tab-active {
+      color: #ef4444;
+      border-bottom: 2px solid #ef4444;
+    }
+    /* Effetto rotazione dado */
+    @keyframes diceRoll {
+      0% { transform: rotate(0deg) scale(1); }
+      35% { transform: rotate(180deg) scale(1.12); }
+      70% { transform: rotate(300deg) scale(0.96); }
+      100% { transform: rotate(360deg) scale(1); }
+    }
+    .animate-dice {
+      animation: diceRoll 0.55s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-pitch-950 text-gray-100 pb-24">
+
+  <!-- HEADER PRINCIPALE -->
+  <header class="sticky top-0 z-40 bg-pitch-900/95 backdrop-blur-md border-b border-gold-500/25 px-4 py-3">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center text-pitch-950 shadow-md">
+          <i class="fa-solid fa-futbol text-lg"></i>
+        </div>
+        <div>
+          <h1 class="font-display text-lg sm:text-xl leading-none text-gold-400 uppercase">Career Mode da Tavolo</h1>
+          <p class="text-[11px] text-gray-400 leading-tight mt-0.5 flex items-center gap-1.5">
+            <span id="connection-dot" class="inline-block w-2 h-2 rounded-full bg-gray-500"></span>
+            <span id="connection-status">Connessione...</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Badge Codice Stanza -->
+      <div id="room-badge" class="hidden items-center gap-2 bg-pitch-800 border border-gold-500/40 rounded-xl px-3 py-1.5">
+        <div class="text-right">
+          <div class="text-[10px] uppercase tracking-wider text-gray-400 leading-none">Stanza</div>
+          <div id="room-code-display" class="font-display text-sm text-gold-400 tracking-wider leading-tight">CM-0000</div>
+        </div>
+        <button id="copy-room-btn" title="Copia codice stanza" class="w-7 h-7 rounded-lg bg-pitch-700 hover:bg-pitch-600 flex items-center justify-center text-gold-400 transition">
+          <i class="fa-regular fa-copy text-xs"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENITORE NOTIFICHE / TOAST (No alert/confirm) -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- MODALE DI CONFERMA / MESSAGGI PERSONALIZZATA -->
+  <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="glass-card rounded-2xl p-5 max-w-sm w-full border border-gold-500/40">
+      <h3 id="modal-title" class="font-display text-xl text-gold-400 mb-2">Avviso</h3>
+      <p id="modal-body" class="text-sm text-gray-200 mb-5 leading-relaxed"></p>
+      <div class="flex gap-2 justify-end">
+        <button id="modal-cancel" class="hidden px-4 py-2 rounded-xl bg-pitch-700 text-gray-200 text-sm font-semibold">Annulla</button>
+        <button id="modal-confirm" class="btn-gold px-5 py-2 rounded-xl text-sm">Ok</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTENUTO PRINCIPALE -->
+  <main class="flex-1 w-full max-w-3xl mx-auto px-3 sm:px-4 pt-4">
+
+    <!-- SCHERMATA 0: ACCESSO / CREA O ENTRA IN STANZA -->
+    <section id="view-entry" class="space-y-4">
+      <div class="glass-card rounded-3xl p-5 sm:p-6 text-center">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pitch-800 border border-gold-500/30 text-gold-400 text-xs font-semibold mb-3">
+          <i class="fa-solid fa-trophy"></i> Edizione Multiplayer Online
+        </div>
+        <h2 class="font-display text-3xl sm:text-4xl text-white uppercase tracking-wide mb-2">
+          La tua carriera.<br><span class="text-gold-400">Con gli amici, dal vivo.</span>
+        </h2>
+        <p class="text-sm text-gray-300 max-w-md mx-auto leading-relaxed">
+          Crea il tuo calciatore, gira la ruota dei 5 campionati europei, simula le coppe con i dadi, sfida il giocatore esterno per il Pallone d'Oro e arriva fino ai 36 anni.
+        </p>
+      </div>
+
+      <!-- Card Crea Stanza -->
+      <div class="glass-card rounded-2xl p-5 space-y-3">
+        <h3 class="font-display text-lg text-gold-400 uppercase flex items-center gap-2">
+          <i class="fa-solid fa-plus-circle"></i> Crea una nuova stanza
+        </h3>
+        <input id="create-username" type="text" maxlength="20" placeholder="Il tuo nome (es. Marco)" class="w-full bg-pitch-950/80 border border-pitch-600 focus:border-gold-500 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 outline-none">
+        <button id="btn-create-room" class="btn-gold w-full py-3.5 rounded-xl text-sm uppercase tracking-wide flex items-center justify-center gap-2">
+          <i class="fa-solid fa-wand-magic-sparkles"></i> Crea Stanza Multiplayer
+        </button>
+      </div>
+
+      <!-- Card Entra in Stanza -->
+      <div class="glass-card rounded-2xl p-5 space-y-3">
+        <h3 class="font-display text-lg text-white uppercase flex items-center gap-2">
+          <i class="fa-solid fa-right-to-bracket text-gold-400"></i> Entra con codice stanza
+        </h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <input id="join-username" type="text" maxlength="20" placeholder="Il tuo nome" class="w-full bg-pitch-950/80 border border-pitch-600 focus:border-gold-500 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 outline-none">
+          <input id="join-code" type="text" maxlength="10" placeholder="Codice (es. CM-4821)" class="w-full uppercase bg-pitch-950/80 border border-pitch-600 focus:border-gold-500 rounded-xl px-4 py-3 text-sm text-gold-400 font-bold placeholder-gray-500 outline-none">
+        </div>
+        <button id="btn-join-room" class="w-full py-3.5 rounded-xl bg-pitch-700 hover:bg-pitch-600 border border-gold-500/40 text-gold-400 font-bold text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-users"></i> Entra nella Stanza
+        </button>
+      </div>
+
+      <p class="text-[11px] text-center text-gray-500 px-2">
+        ID Utente: <span id="entry-user-id" class="font-mono text-gray-400">...</span>
+      </p>
+    </section>
+
+    <!-- CONTENITORE APP PRINCIPALE (VISIBILE QUANDO SEI IN UNA STANZA) -->
+    <div id="view-app" class="hidden space-y-4">
+
+      <!-- TAB 1: LOBBY / STANZA -->
+      <section id="tab-lobby" class="tab-panel space-y-4">
+        <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-gray-400">Anno di gioco</div>
+            <div class="font-display text-2xl text-gold-400">Stagione <span id="lobby-season">1</span></div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="room-phase-badge" class="px-3 py-1 rounded-full bg-pitch-800 border border-gold-500/35 text-xs font-semibold text-gold-400">
+              In corso
+            </span>
+            <button id="btn-leave-room" class="px-3 py-1.5 rounded-xl bg-pitch-800 hover:bg-pitch-700 border border-pitch-600 text-xs text-gray-300">
+              Esci
+            </button>
+          </div>
+        </div>
+
+        <!-- Lista giocatori nella stanza -->
+        <div class="glass-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display text-lg text-white uppercase flex items-center gap-2">
+              <i class="fa-solid fa-users text-gold-400"></i> Giocatori nella Stanza (<span id="players-count">0</span>)
+            </h3>
+            <span class="text-[11px] text-gray-400">Live sync</span>
+          </div>
+          <div id="players-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Log eventi condiviso -->
+        <div class="glass-card rounded-2xl p-4 space-y-3">
+          <h3 class="font-display text-lg text-white uppercase flex items-center gap-2">
+            <i class="fa-solid fa-bolt text-gold-400"></i> Cronologia Eventi
+          </h3>
+          <div id="room-log" class="space-y-2 max-h-64 overflow-y-auto pr-1 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: SCHEDA GIOCATORE -->
+      <section id="tab-player" class="tab-panel hidden space-y-4">
+        <!-- Form creazione se il giocatore non ha ancora un calciatore -->
+        <div id="player-creator-card" class="glass-card rounded-2xl p-5 space-y-4">
+          <div class="text-center">
+            <h2 class="font-display text-2xl text-gold-400 uppercase">Crea il tuo Calciatore</h2>
+            <p class="text-xs text-gray-400 mt-1">Estrai età di partenza (pesata), nazionalità reale e club iniziale.</p>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1">Nome del calciatore</label>
+              <input id="p-name" type="text" maxlength="24" placeholder="Es. Alessandro Rossi" class="w-full bg-pitch-950/90 border border-pitch-600 focus:border-gold-500 rounded-xl px-4 py-3 text-sm text-white outline-none">
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1">Nazionalità (con bandiera)</label>
+              <select id="p-nationality" class="w-full bg-pitch-950/90 border border-pitch-600 focus:border-gold-500 rounded-xl px-4 py-3 text-sm text-white outline-none"></select>
+            </div>
+
+            <!-- Ruota / Estrazione pesata Età -->
+            <div class="bg-pitch-900/90 border border-gold-500/25 rounded-2xl p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-xs font-bold text-gold-400 uppercase">Età di partenza (Ruota Pesata)</div>
+                  <div class="text-[11px] text-gray-400">16 anni (12.5%) • 17 anni (37.5%) • 18 anni (50%)</div>
+                </div>
+                <span id="p-age-badge" class="font-display text-2xl text-white bg-pitch-800 border border-gold-500/40 rounded-xl px-3 py-1">--</span>
+              </div>
+              <button id="btn-spin-age" type="button" class="w-full py-2.5 rounded-xl bg-pitch-700 hover:bg-pitch-600 border border-gold-500/40 text-gold-400 text-xs font-bold uppercase flex items-center justify-center gap-2">
+                <i class="fa-solid fa-rotate"></i> Gira Ruota Età
+              </button>
+            </div>
+
+            <!-- GEN iniziale -->
+            <div class="bg-pitch-900/90 border border-gold-500/25 rounded-2xl p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-xs font-bold text-gold-400 uppercase">GEN Iniziale (65–80)</div>
+                  <div class="text-[11px] text-gray-400">Scegli manualmente o genera casualmente</div>
+                </div>
+                <input id="p-gen" type="number" min="65" max="80" value="72" class="w-16 text-center font-display text-xl text-gold-400 bg-pitch-950 border border-gold-500/40 rounded-xl py-1 outline-none">
+              </div>
+              <button id="btn-random-gen" type="button" class="w-full py-2 rounded-xl bg-pitch-800 hover:bg-pitch-700 text-gray-200 text-xs font-semibold">
+                <i class="fa-solid fa-dice"></i> Genera GEN Casuale (65–80)
+              </button>
+            </div>
+
+            <!-- Campionato & Club iniziale -->
+            <div class="bg-pitch-900/90 border border-gold-500/25 rounded-2xl p-4 space-y-2.5">
+              <div class="text-xs font-bold text-gold-400 uppercase">Campionato e Squadra Iniziale</div>
+              <div class="text-[11px] text-gray-400">
+                Ruota Universale Campionati: Serie A/Bundesliga/Ligue 1 (21%), La Liga/Premier (18.5%).
+              </div>
+              <div id="init-club-preview" class="text-sm font-semibold text-white bg-pitch-950 rounded-xl px-3 py-2.5 border border-pitch-700 flex items-center justify-between">
+                <span>Nessun club estratto</span>
+                <span class="text-xs text-gray-500">--</span>
+              </div>
+              <button id="btn-spin-init-club" type="button" class="w-full py-2.5 rounded-xl bg-pitch-700 hover:bg-pitch-600 border border-gold-500/40 text-gold-400 text-xs font-bold uppercase flex items-center justify-center gap-2">
+                <i class="fa-solid fa-earth-europe"></i> Estrai Campionato e Club
+              </button>
+            </div>
+
+            <button id="btn-confirm-player" class="btn-gold w-full py-3.5 rounded-xl text-sm uppercase tracking-wide">
+              <i class="fa-solid fa-check"></i> Conferma e Scendi in Campo
+            </button>
+          </div>
+        </div>
+
+        <!-- Scheda attiva del calciatore -->
+        <div id="player-active-card" class="hidden space-y-4">
+          <div class="glass-card rounded-3xl p-5 relative overflow-hidden">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div id="card-nat" class="text-xs font-semibold text-gold-400 mb-1">🇮🇹 Italia</div>
+                <h2 id="card-name" class="font-display text-3xl text-white uppercase leading-none">Nome</h2>
+                <div id="card-club-row" class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  <span id="card-club" class="px-2.5 py-1 rounded-lg bg-pitch-800 border border-gold-500/30 font-semibold text-white">Club</span>
+                  <span id="card-league" class="px-2.5 py-1 rounded-lg bg-pitch-900 text-gray-300">Lega</span>
+                </div>
+              </div>
+              <div class="text-center bg-pitch-950/90 border border-gold-500/50 rounded-2xl px-4 py-2 min-w-[74px]">
+                <div class="text-[10px] uppercase tracking-wider text-gray-400">GEN</div>
+                <div id="card-gen" class="font-display text-3xl text-gold-400 leading-none">72</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2 mt-5 text-center">
+              <div class="bg-pitch-950/70 rounded-xl p-2 border border-pitch-700">
+                <div class="text-[10px] text-gray-400 uppercase">Età</div>
+                <div id="card-age" class="font-display text-xl text-white">18</div>
+              </div>
+              <div class="bg-pitch-950/70 rounded-xl p-2 border border-pitch-700">
+                <div class="text-[10px] text-gray-400 uppercase">G/A Tot</div>
+                <div id="card-ga" class="font-display text-xl text-gold-400">0</div>
+              </div>
+              <div class="bg-pitch-950/70 rounded-xl p-2 border border-pitch-700">
+                <div class="text-[10px] text-gray-400 uppercase">Trofei</div>
+                <div id="card-trophies" class="font-display text-xl text-white">0</div>
+              </div>
+              <div class="bg-pitch-950/70 rounded-xl p-2 border border-pitch-700">
+                <div class="text-[10px] text-gray-400 uppercase">Punti</div>
+                <div id="card-points" class="font-display text-xl text-gold-400">0</div>
+              </div>
+            </div>
+
+            <div id="card-retired-banner" class="hidden mt-4 bg-gold-500/15 border border-gold-500/50 rounded-xl p-3 text-center text-xs text-gold-400 font-semibold">
+              <i class="fa-solid fa-flag-checkered mr-1"></i> Hai raggiunto i 36 anni! Carriera conclusa: in attesa che gli altri finiscano per il conteggio finale.
+            </div>
+          </div>
+
+          <!-- Storico personale stagioni -->
+          <div class="glass-card rounded-2xl p-4 space-y-2.5">
+            <h3 class="font-display text-lg text-gold-400 uppercase">Storico Stagioni</h3>
+            <div id="player-history-list" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SIMULAZIONE STAGIONE -->
+      <section id="tab-season" class="tab-panel hidden space-y-4">
+        <div id="season-locked" class="glass-card rounded-2xl p-5 text-center text-sm text-gray-300 hidden">
+          Crea prima il tuo calciatore nella scheda <strong>Giocatore</strong> per iniziare la stagione.
+        </div>
+
+        <div id="season-retired" class="glass-card rounded-2xl p-5 text-center space-y-2 hidden">
+          <i class="fa-solid fa-crown text-3xl text-gold-400"></i>
+          <h3 class="font-display text-xl text-gold-400 uppercase">Carriera Terminata (36 anni)</h3>
+          <p class="text-xs text-gray-300">Attendi che tutti gli altri giocatori nella stanza raggiungano i 36 anni per sbloccare la Classifica Finale completa.</p>
+        </div>
+
+        <div id="season-workspace" class="space-y-4">
+          <div class="glass-card rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <div class="text-[11px] text-gray-400 uppercase">Stagione in corso</div>
+              <div class="font-display text-xl text-white"><span id="sim-club-name">Club</span> • <span class="text-gold-400"><span id="sim-age">18</span> anni</span></div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] text-gray-400 uppercase">GEN attuale</div>
+              <div id="sim-gen" class="font-display text-2xl text-gold-400">72</div>
+            </div>
+          </div>
+
+          <!-- Passo 1: Campionato -->
+          <div class="glass-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-base text-gold-400 uppercase">1. Campionato & Qualificazione</h3>
+              <span id="sim-league-pos" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-pitch-950 text-gray-300">In attesa</span>
+            </div>
+            <p class="text-[11px] text-gray-400">I Top 5 club hanno più probabilità di vincere il titolo e andare in Champions, ma anche una squadra media può fare l'impresa.</p>
+            <button id="btn-sim-league" class="btn-gold w-full py-2.5 rounded-xl text-xs uppercase">
+              <i class="fa-solid fa-ranking-star mr-1"></i> Simula Piazzamento Campionato
+            </button>
+          </div>
+
+          <!-- Passo 2: Coppe (Dadi 1-6) -->
+          <div class="glass-card rounded-2xl p-4 space-y-3">
+            <h3 class="font-display text-base text-gold-400 uppercase">2. Coppe (Scala Dadi 1–6)</h3>
+            <div class="text-[11px] text-gray-400 bg-pitch-950/70 rounded-xl p-2.5 border border-pitch-700">
+              <strong>Scala dadi:</strong> ≥2 Gironi • ≥3 Ottavi • ≥4 Quarti • ≥5 Semifinali • <strong>6 Vince la Coppa</strong>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button id="btn-sim-natcup" class="p-3 rounded-xl bg-pitch-800 hover:bg-pitch-700 border border-gold-500/30 text-left transition">
+                <div class="text-[10px] uppercase text-gray-400">Coppa Nazionale (1 pt)</div>
+                <div id="sim-natcup-res" class="text-xs font-bold text-white mt-0.5">Tira dado</div>
+              </button>
+              <button id="btn-sim-eurocup" class="p-3 rounded-xl bg-pitch-800 hover:bg-pitch-700 border border-gold-500/30 text-left transition">
+                <div id="sim-eurocup-title" class="text-[10px] uppercase text-gray-400">Coppa Europea</div>
+                <div id="sim-eurocup-res" class="text-xs font-bold text-white mt-0.5">Prima simula lega</div>
+              </button>
+              <button id="btn-sim-intlcup" class="p-3 rounded-xl bg-pitch-800 hover:bg-pitch-700 border border-gold-500/30 text-left transition">
+                <div id="sim-intlcup-title" class="text-[10px] uppercase text-gray-400">Nazionale / Mondiale</div>
+                <div id="sim-intlcup-res" class="text-xs font-bold text-white mt-0.5">Verifica turno</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Passo 3: Doppia Ruota Gol & Assist -->
+          <div class="glass-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-base text-gold-400 uppercase">3. Doppia Ruota G/A</h3>
+              <div class="text-xs font-bold text-white">Totale: <span id="sim-ga-total" class="text-gold-400 text-base">0</span> G/A</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button id="btn-spin-goals" class="py-3 rounded-xl bg-pitch-800 hover:bg-pitch-700 border border-gold-500/35 text-xs font-bold text-white">
+                ⚽ Gol: <span id="sim-goals-val" class="text-gold-400">--</span>
+              </button>
+              <button id="btn-spin-assists" class="py-3 rounded-xl bg-pitch-800 hover:bg-pitch-700 border border-gold-500/35 text-xs font-bold text-white">
+                🅰️ Assist: <span id="sim-assists-val" class="text-gold-400">--</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Passo 4: Ruota Universale Dinamica (GEN & Contratti) -->
+          <div class="glass-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-base text-gold-400 uppercase">4. Ruota Universale (GEN & Mercato)</h3>
+              <span id="sim-season-quality" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-pitch-950 text-gray-300">Qualità: --</span>
+            </div>
+            <p class="text-[11px] text-gray-400">
+              Stagione positiva: 0% calo (+1/+2/+3, +5 rarissimo). Stagione neutra: rischio minimo solo in base all'età.
+            </p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button id="btn-spin-gen" class="py-2.5 rounded-xl bg-pitch-800 hover:bg-pitch-700 border border-gold-500/35 text-xs font-bold text-white">
+                📈 GEN: <span id="sim-gen-delta" class="text-gold-400">--</span>
+              </button>
+              <button id="btn-spin-market" class="py-2.5 rounded-xl bg-pitch-800 hover:bg-pitch-700 border border-gold-500/35 text-xs font-bold text-white">
+                💼 Mercato: <span id="sim-market-res" class="text-gold-400">--</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Salva & Chiudi Stagione -->
+          <button id="btn-save-season" class="btn-gold w-full py-3.5 rounded-xl text-sm uppercase tracking-wide flex items-center justify-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> Salva Stagione & Avanza di 1 Anno
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 4: RUOTE & DADI LIBERI -->
+      <section id="tab-wheels" class="tab-panel hidden space-y-4">
+        <div class="glass-card rounded-2xl p-5 text-center space-y-4">
+          <h3 class="font-display text-xl text-gold-400 uppercase">Dado Ufficiale (1–6)</h3>
+          <div id="free-dice-box" class="mx-auto w-24 h-24 rounded-2xl bg-pitch-950 border-2 border-gold-500/60 flex items-center justify-center font-display text-5xl text-gold-400 shadow-lg">
+            6
+          </div>
+          <div id="free-dice-desc" class="text-xs text-gray-300 min-h-[20px]">Premi per lanciare il dado condiviso nella stanza.</div>
+          <button id="btn-free-dice" class="btn-gold w-full py-3 rounded-xl text-sm uppercase">
+            <i class="fa-solid fa-dice mr-1"></i> Lancia Dado
+          </button>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <h3 class="font-display text-xl text-gold-400 uppercase text-center">Ruota Campionati & Club</h3>
+          <div id="free-wheel-result" class="bg-pitch-950 border border-pitch-700 rounded-xl p-4 text-center">
+            <div class="text-xs text-gray-400">Premi il pulsante per estrarre una lega e una squadra</div>
+          </div>
+          <button id="btn-free-club" class="w-full py-3 rounded-xl bg-pitch-700 hover:bg-pitch-600 border border-gold-500/40 text-gold-400 font-bold text-sm uppercase">
+            <i class="fa-solid fa-dharmachakra mr-1"></i> Gira Ruota Universale Club
+          </button>
+        </div>
+
+        <!-- Database rapido delle 5 Leghe -->
+        <div class="glass-card rounded-2xl p-4 space-y-3">
+          <h3 class="font-display text-base text-white uppercase">Database 5 Leghe (1ª–20ª)</h3>
+          <select id="browse-league-select" class="w-full bg-pitch-950 border border-pitch-600 rounded-xl px-3 py-2 text-sm text-gold-400 font-semibold outline-none">
+            <option value="Serie A">🇮🇹 Serie A</option>
+            <option value="Premier League">🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League</option>
+            <option value="La Liga">🇪🇸 La Liga</option>
+            <option value="Bundesliga">🇩🇪 Bundesliga</option>
+            <option value="Ligue 1">🇫🇷 Ligue 1</option>
+          </select>
+          <div id="browse-league-list" class="grid grid-cols-1 gap-1.5 max-h-64 overflow-y-auto text-xs pr-1"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: VOTAZIONI & PALLONE D'ORO -->
+      <section id="tab-voting" class="tab-panel hidden space-y-4">
+        <div class="glass-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display text-lg text-gold-400 uppercase flex items-center gap-2">
+              <i class="fa-solid fa-star"></i> Confronto Stagionale (Voti)
+            </h3>
+            <span class="text-[11px] bg-pitch-900 text-gold-400 px-2.5 py-0.5 rounded-full border border-gold-500/30">+5 pt al vincitore</span>
+          </div>
+          <p class="text-xs text-gray-400">Vota chi ha disputato la migliore stagione nella stanza! I voti si aggiornano in tempo reale.</p>
+          <div id="voting-candidates" class="space-y-2"></div>
+        </div>
+
+        <!-- Giocatore Esterno Simulato (Pallone d'Oro) -->
+        <div class="glass-card rounded-2xl p-4 space-y-3 border border-gold-500/45">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display text-lg text-gold-400 uppercase flex items-center gap-2">
+              <i class="fa-solid fa-award"></i> Pallone d'Oro & Rivale NPC
+            </h3>
+            <span class="text-[11px] text-gray-300">Bonus: +15 pt</span>
+          </div>
+          <div id="npc-ballon-card" class="bg-pitch-950/90 border border-gold-500/35 rounded-xl p-3.5 text-sm">
+            <div class="text-xs text-gray-400">Nessun rivale esterno generato per questa stagione.</div>
+          </div>
+          <button id="btn-gen-npc" class="btn-gold w-full py-2.5 rounded-xl text-xs uppercase">
+            <i class="fa-solid fa-robot mr-1"></i> Genera / Aggiorna Giocatore Esterno NPC
+          </button>
+          <button id="btn-assign-ballon" class="w-full py-2.5 rounded-xl bg-pitch-700 hover:bg-pitch-600 border border-gold-500/40 text-gold-400 text-xs font-bold uppercase">
+            <i class="fa-solid fa-crown mr-1"></i> Calcola Vincitore Pallone d'Oro
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 6: CLASSIFICA FINALE & STORICO -->
+      <section id="tab-ranking" class="tab-panel hidden space-y-4">
+        <div id="final-banner" class="hidden glass-card rounded-2xl p-4 text-center border border-gold-500">
+          <i class="fa-solid fa-trophy text-3xl text-gold-400 mb-1"></i>
+          <h3 class="font-display text-2xl text-gold-400 uppercase">Tutti ritirati a 36 anni!</h3>
+          <p class="text-xs text-gray-200">Ecco il conteggio definitivo della carriera multiplayer.</p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 space-y-3">
+          <h3 class="font-display text-lg text-white uppercase flex items-center gap-2">
+            <i class="fa-solid fa-ranking-star text-gold-400"></i> Classifica Generale Carriera
+          </h3>
+          <div id="ranking-table" class="space-y-2"></div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- BARRA DI NAVIGAZIONE INFERIORE MOBILE-FIRST -->
+  <nav id="bottom-nav" style="padding-bottom: env(safe-area-inset-bottom, 0px)" class="hidden fixed bottom-0 left-0 right-0 z-40 bg-pitch-900/95 backdrop-blur-md border-t border-gold-500/25">
+    <div class="max-w-3xl mx-auto grid grid-cols-6 text-center">
+      <button data-tab="tab-lobby" class="nav-btn tab-active py-2.5 px-1 flex flex-col items-center gap-0.5 text-[10px] font-semibold">
+        <i class="fa-solid fa-users text-sm"></i>
+        <span>Lobby</span>
+      </button>
+      <button data-tab="tab-player" class="nav-btn text-gray-400 py-2.5 px-1 flex flex-col items-center gap-0.5 text-[10px] font-semibold">
+        <i class="fa-solid fa-id-card text-sm"></i>
+        <span>Giocatore</span>
+      </button>
+      <button data-tab="tab-season" class="nav-btn text-gray-400 py-2.5 px-1 flex flex-col items-center gap-0.5 text-[10px] font-semibold">
+        <i class="fa-solid fa-calendar-check text-sm"></i>
+        <span>Stagione</span>
+      </button>
+      <button data-tab="tab-wheels" class="nav-btn text-gray-400 py-2.5 px-1 flex flex-col items-center gap-0.5 text-[10px] font-semibold">
+        <i class="fa-solid fa-dice text-sm"></i>
+        <span>Ruote</span>
+      </button>
+      <button data-tab="tab-voting" class="nav-btn text-gray-400 py-2.5 px-1 flex flex-col items-center gap-0.5 text-[10px] font-semibold">
+        <i class="fa-solid fa-award text-sm"></i>
+        <span>Voti</span>
+      </button>
+      <button data-tab="tab-ranking" class="nav-btn text-gray-400 py-2.5 px-1 flex flex-col items-center gap-0.5 text-[10px] font-semibold">
+        <i class="fa-solid fa-trophy text-sm"></i>
+        <span>Classifica</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- LOGICA FIREBASE + MOTORE DI GIOCO -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc as fdoc, getDoc as fget, setDoc as fset, updateDoc as fupd, deleteDoc as fdel, onSnapshot as fsnap, collection as fcol, addDoc as fadd } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDm8dv8vlcclAKqMsLmOfsC0boku3j67xE",
+      authDomain: "carrer-mode-tavolino.firebaseapp.com",
+      projectId: "carrer-mode-tavolino",
+      storageBucket: "carrer-mode-tavolino.firebasestorage.app",
+      messagingSenderId: "650477488385",
+      appId: "1:650477488385:web:cdd1a0f0cd2b5db1123300"
+    };
+
+    // Collegamento a Firestore con la stessa interfaccia usata dal gioco
+    function makeFirestoreCap(fs, appKey) {
+      const base = ['artifacts', appKey, 'public', 'data'];
+      const snap = (s) => ({ id: s.id, exists: s.exists(), data: () => s.data() });
+      return {
+        doc: (p) => {
+          const ref = fdoc(fs, ...base, ...p.split('/'));
+          return {
+            get: async () => snap(await fget(ref)),
+            set: (d) => fset(ref, d),
+            update: (d) => fupd(ref, d),
+            delete: () => fdel(ref),
+            onSnapshot: (cb, err) => fsnap(ref, (s) => cb(snap(s)), err)
+          };
+        },
+        collection: (p) => {
+          const ref = fcol(fs, ...base, ...p.split('/'));
+          return {
+            add: (d) => fadd(ref, d),
+            onSnapshot: (cb, err) => fsnap(ref, (q) => cb({ docs: q.docs.map(snap) }), err)
+          };
+        }
+      };
+    }
+
+    // Adattatore: stessa interfaccia Firestore usata dal gioco
+    let _dbCap = null;
+    const _wrapSnap = (d) => ({ id: d.id, exists: () => d.exists, data: () => d.data() });
+    const _path = (parts) => parts.slice(4).join('/');
+    function crest(name, size = 24) {
+      let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      const hue = h % 360, c1 = `hsl(${hue} 70% 38%)`, c2 = `hsl(${(hue + 40) % 360} 75% 60%)`;
+      const ini = String(name).replace(/\b(FC|AC|AS|SS|SSC|CF|RC|SC|1)\b/g, '').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      const k = h % 3, deco = k === 0 ? `<rect width="12" height="28" fill="${c2}" opacity=".55"/>` : k === 1 ? `<rect y="10" width="24" height="6" fill="${c2}" opacity=".55"/>` : `<circle cx="12" cy="6" r="4" fill="${c2}"/>`;
+      const sh = 'M2 2h20v13c0 6-5 9-10 11C7 24 2 21 2 15z';
+      return `<svg viewBox="0 0 24 28" width="${size}" height="${Math.round(size * 28 / 24)}" class="inline-block align-middle shrink-0"><defs><clipPath id="cp${h}"><path d="${sh}"/></clipPath></defs><g clip-path="url(#cp${h})"><rect width="24" height="28" fill="${c1}"/>${deco}</g><path d="${sh}" fill="none" stroke="#fff" stroke-width="1.2"/><text x="12" y="16" text-anchor="middle" font-size="8" font-weight="800" fill="#fff" stroke="#000" stroke-width=".4" paint-order="stroke">${ini}</text></svg>`;
+    }
+    function doc(_db, ...parts) { return { kind: 'doc', path: _path(parts) }; }
+    function collection(_db, ...parts) { return { kind: 'col', path: _path(parts) }; }
+    async function getDoc(ref) { return _wrapSnap(await _dbCap.doc(ref.path).get()); }
+    async function setDoc(ref, data) { return _dbCap.doc(ref.path).set(data); }
+    async function updateDoc(ref, data) { return _dbCap.doc(ref.path).update(data); }
+    async function deleteDoc(ref) { return _dbCap.doc(ref.path).delete(); }
+    async function addDoc(ref, data) { return _dbCap.collection(ref.path).add(data); }
+    function onSnapshot(ref, next, error) {
+      if (ref.kind === 'doc') {
+        return _dbCap.doc(ref.path).onSnapshot((snap) => next(_wrapSnap(snap)), error);
+      }
+      return _dbCap.collection(ref.path).onSnapshot((q) => next({
+        docs: q.docs.map(_wrapSnap),
+        forEach: (fn) => q.docs.forEach((d) => fn(_wrapSnap(d)))
+      }), error);
+    }
+
+    // =========================================================
+    // 1. CONFIGURAZIONE E DATI DI GIOCO (NAZIONALITÀ & 5 LEGHE)
+    // =========================================================
+    const NATIONALITIES = [
+      "🇮🇹 Italia", "🇪🇸 Spagna", "🇫🇷 Francia", "🇩🇪 Germania", "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Inghilterra",
+      "🇦🇷 Argentina", "🇧🇷 Brasile", "🇵🇹 Portogallo", "🇳🇱 Olanda", "🇧🇪 Belgio",
+      "🇭🇷 Croazia", "🇺🇾 Uruguay", "🇨🇴 Colombia", "🇯🇵 Giappone", "🇳🇬 Nigeria",
+      "🇬🇪 Georgia", "🇸🇳 Senegal", "🇲🇦 Marocco", "🇪🇬 Egitto", "🇺🇸 Stati Uniti",
+      "🇲🇽 Messico", "🇵🇱 Polonia", "🇷🇸 Serbia", "🇨🇭 Svizzera", "🇦🇹 Austria",
+      "🇩🇰 Danimarca", "🇸🇪 Svezia", "🇳🇴 Norvegia", "🇺🇦 Ucraina", "🇹🇷 Turchia",
+      "🇰🇷 Corea del Sud", "🇨🇱 Cile", "🇪🇨 Ecuador", "🇬🇭 Ghana", "🇨🇮 Costa d'Avorio"
+    ];
+
+    // Database 5 leghe ordinate per forza (1ª - 20ª)
+    const LEAGUES = {
+      "Serie A": {
+        flag: "🇮🇹", weight: 21,
+        clubs: [
+          "Inter", "Napoli", "Atalanta", "Juventus", "Milan",
+          "Lazio", "Roma", "Fiorentina", "Bologna", "Torino",
+          "Udinese", "Genoa", "Como", "Parma", "Cagliari",
+          "Empoli", "Verona", "Lecce", "Monza", "Venezia"
+        ]
+      },
+      "Premier League": {
+        flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", weight: 18.5,
+        clubs: [
+          "Liverpool", "Arsenal", "Manchester City", "Chelsea", "Aston Villa",
+          "Newcastle", "Tottenham", "Brighton", "Manchester Utd", "Nottingham Forest",
+          "Bournemouth", "Fulham", "Brentford", "West Ham", "Crystal Palace",
+          "Everton", "Wolves", "Leicester", "Ipswich", "Southampton"
+        ]
+      },
+      "La Liga": {
+        flag: "🇪🇸", weight: 18.5,
+        clubs: [
+          "Real Madrid", "Barcellona", "Atlético Madrid", "Athletic Bilbao", "Villarreal",
+          "Real Sociedad", "Real Betis", "Girona", "Siviglia", "Osasuna",
+          "Celta Vigo", "Maiorca", "Rayo Vallecano", "Getafe", "Alavés",
+          "Las Palmas", "Espanyol", "Leganés", "Valladolid", "Valencia"
+        ]
+      },
+      "Bundesliga": {
+        flag: "🇩🇪", weight: 21,
+        clubs: [
+          "Bayern Monaco", "Bayer Leverkusen", "RB Lipsia", "Borussia Dortmund", "Eintracht Francoforte",
+          "Stoccarda", "Friburgo", "Wolfsburg", "Mainz", "Borussia M'gladbach",
+          "Werder Brema", "Augsburg", "Union Berlino", "Hoffenheim", "St. Pauli",
+          "Heidenheim", "Holstein Kiel", "Bochum", "Colonia", "Amburgo"
+        ]
+      },
+      "Ligue 1": {
+        flag: "🇫🇷", weight: 21,
+        clubs: [
+          "PSG", "Monaco", "Marsiglia", "Lille", "Lione",
+          "Nizza", "Lens", "Brest", "Rennes", "Reims",
+          "Tolosa", "Strasburgo", "Nantes", "Auxerre", "Angers",
+          "Le Havre", "Saint-Étienne", "Montpellier", "Metz", "Lorient"
+        ]
+      }
+    };
+
+    const NPC_NAMES = [
+      "K. Mbappé", "E. Haalund", "V. Júnior", "J. Bellinghem", "L. Yamal",
+      "K. De Bruyne", "L. Martínez", "P. Foden", "R. Lewandowski", "B. Saka",
+      "M. Salah", "K. Kvaratskhelia", "P. Pedri", "F. Wirtz", "J. Musiala"
+    ];
+
+    // =========================================================
+    // 2. STATO LOCALE E VARIABILI FIREBASE
+    // =========================================================
+    const appId = 'career-mode-tavolo-online';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let currentUserName = "Giocatore";
+    let currentRoomCode = null;
+    let forcedCode = null;
+    let roomUnsub = null;
+    let playersUnsub = null;
+    let logsUnsub = null;
+
+    let roomData = null;
+    let playersMap = {};
+    let draftInitClub = null;
+    let draftAge = null;
+
+    // Stato della stagione corrente in compilazione
+    let seasonDraft = resetSeasonDraft();
+
+    function resetSeasonDraft() {
+      return {
+        leaguePos: null,
+        euroComp: null,
+        natCupWon: false,
+        natCupRoll: null,
+        euroCupRoll: null,
+        euroCupStage: null,
+        intlCupPlayed: false,
+        intlCupRoll: null,
+        intlCupStage: null,
+        goals: null,
+        assists: null,
+        genDelta: null,
+        marketResult: null,
+        newClub: null,
+        newLeague: null,
+        points: 0
+      };
+    }
+
+    // =========================================================
+    // 3. UI HELPERS (Toast & Modale al posto di alert/confirm)
+    // =========================================================
+    function showToast(msg, type = "info") {
+      const container = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      const border = type === "gold" ? "border-gold-500 text-gold-400" : "border-pitch-600 text-gray-100";
+      el.className = `pointer-events-auto bg-pitch-900/95 border ${border} px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold flex items-center gap-2 transition-all`;
+      el.innerHTML = `<i class="fa-solid ${type === "gold" ? "fa-trophy" : "fa-circle-info"}"></i><span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    function showModal(title, body, onConfirm = null, showCancel = false) {
+      const modal = document.getElementById("custom-modal");
+      document.getElementById("modal-title").textContent = title;
+      document.getElementById("modal-body").textContent = body;
+      const btnCancel = document.getElementById("modal-cancel");
+      const btnConfirm = document.getElementById("modal-confirm");
+
+      btnCancel.classList.toggle("hidden", !showCancel);
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+
+      btnCancel.onclick = () => {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      };
+      btnConfirm.onclick = () => {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+        if (onConfirm) onConfirm();
+      };
+    }
+
+    function copyText(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("Codice stanza copiato: " + text, "gold");
+      } catch (e) {
+        showToast("Impossibile copiare automaticamente", "info");
+      }
+      ta.remove();
+    }
+
+    // =========================================================
+    // 4. INIZIALIZZAZIONE FIREBASE
+    // =========================================================
+    async function initFirebase() {
+      try {
+        const app = initializeApp(FIREBASE_CONFIG);
+        const cred = await signInAnonymously(getAuth(app));
+        _dbCap = makeFirestoreCap(getFirestore(app), appId);
+        db = _dbCap;
+        currentUser = { uid: cred.user.uid };
+        document.getElementById("connection-dot").className = "inline-block w-2 h-2 rounded-full bg-gold-400";
+        document.getElementById("connection-status").textContent = "Online pronto";
+        document.getElementById("entry-user-id").textContent = currentUser.uid;
+      } catch (err) {
+        console.error("Errore connessione:", err);
+        document.getElementById("connection-dot").className = "inline-block w-2 h-2 rounded-full bg-gray-500";
+        document.getElementById("connection-status").textContent = "Offline: controlla la configurazione Firebase";
+      }
+    }
+
+    // Popola select nazionalità
+    function populateNationalities() {
+      const sel = document.getElementById("p-nationality");
+      sel.innerHTML = NATIONALITIES.map(n => `<option value="${n}">${n}</option>`).join("");
+    }
+
+    // =========================================================
+    // 5. ALGORITMI DI GIOCO (RUOTE, DADI, CLUB, ETÀ, GEN)
+    // =========================================================
+    function rollDice() {
+      return Math.floor(Math.random() * 6) + 1;
+    }
+
+    function spinWeightedAge() {
+      // 16: 12.5% (1/8), 17: 37.5% (3/8), 18: 50% (4/8)
+      const r = Math.random() * 8;
+      if (r < 1) return 16;
+      if (r < 4) return 17;
+      return 18;
+    }
+
+    function spinLeagueWeighted() {
+      const entries = Object.entries(LEAGUES);
+      const total = entries.reduce((sum, [, info]) => sum + info.weight, 0);
+      let r = Math.random() * total;
+      for (const [name, info] of entries) {
+        if (r < info.weight) return name;
+        r -= info.weight;
+      }
+      return "Serie A";
+    }
+
+    function spinRandomClubInLeague(leagueName, preferHigher = false) {
+      const clubs = LEAGUES[leagueName].clubs;
+      if (!preferHigher) {
+        const idx = Math.floor(Math.random() * clubs.length);
+        return { name: clubs[idx], rank: idx + 1, tier: getTierLabel(idx + 1) };
+      }
+      // Bias verso squadre più forti in caso di bella stagione
+      const r = Math.pow(Math.random(), 1.8);
+      const idx = Math.min(clubs.length - 1, Math.floor(r * clubs.length));
+      return { name: clubs[idx], rank: idx + 1, tier: getTierLabel(idx + 1) };
+    }
+
+    function getTierLabel(rank) {
+      if (rank <= 5) return "Top 5";
+      if (rank <= 15) return "Fascia Media";
+      return "Ultime 5";
+    }
+
+    function getClubRank(leagueName, clubName) {
+      const clubs = LEAGUES[leagueName]?.clubs || [];
+      const idx = clubs.indexOf(clubName);
+      return idx >= 0 ? idx + 1 : 10;
+    }
+
+    function getCupStageFromDice(roll) {
+      if (roll === 6) return { stage: "VITTORIA 🏆", won: true, points: 10 };
+      if (roll === 5) return { stage: "Finale (persa)", won: false, points: 4 };
+      if (roll === 4) return { stage: "Semifinale", won: false, points: 3 };
+      if (roll === 3) return { stage: "Quarti di finale", won: false, points: 2 };
+      if (roll === 2) return { stage: "Ottavi di finale", won: false, points: 1 };
+      return { stage: "Eliminato ai Gironi", won: false, points: 0 };
+    }
+
+    function spinGAValue(gen) {
+      // Scala bilanciata in base al GEN
+      const bonus = Math.max(0, Math.floor((gen - 70) / 3));
+      const basePool = [2, 4, 5, 7, 8, 10, 12, 15, 18, 20, 24, 28];
+      const pick = basePool[Math.floor(Math.random() * basePool.length)];
+      return pick + bonus;
+    }
+
+    function evaluateSeasonQuality(draft) {
+      let score = 0;
+      if (draft.leaguePos && draft.leaguePos <= 4) score += 2;
+      else if (draft.leaguePos && draft.leaguePos >= 14) score -= 2;
+      const ga = (draft.goals || 0) + (draft.assists || 0);
+      if (ga >= 30) score += 2;
+      else if (ga >= 18) score += 1;
+      else if (ga < 10) score -= 1;
+      if (draft.natCupWon) score += 1;
+      if (draft.euroCupRoll === 6) score += 3;
+      if (draft.intlCupRoll === 6) score += 3;
+
+      if (score >= 2) return "Positiva";
+      if (score <= -2) return "Negativa";
+      return "Neutra";
+    }
+
+    function spinGenDelta(quality, age) {
+      const r = Math.random() * 100;
+      if (quality === "Positiva") {
+        // 0% calo, +5 evento estremo rarissimo (2%)
+        if (r < 2) return 5;
+        if (r < 22) return 3;
+        if (r < 60) return 2;
+        return 1;
+      }
+      if (quality === "Neutra") {
+        // 16-22 calo quasi nullo, 23-25 minimo, 30-36 rischio concreto
+        if (age >= 30) {
+          if (r < 35) return -1;
+          if (r < 50) return -2;
+          if (r < 85) return 0;
+          return 1;
+        }
+        if (r < 1) return 5;
+        if (r < 10) return 3;
+        if (r < 30) return 2;
+        if (r < 60) return 1;
+        if (age >= 23 && r > 94) return -1;
+        return 0;
+      }
+      // Negativa
+      if (age >= 30) {
+        if (r < 45) return -2;
+        if (r < 85) return -1;
+        return 0;
+      }
+      if (age <= 22) {
+        if (r < 15) return -1;
+        if (r < 65) return 0;
+        return 1;
+      }
+      if (r < 50) return -1;
+      if (r < 85) return 0;
+      return 1;
+    }
+
+    // =========================================================
+    // 6. OPERAZIONI FIRESTORE (STANZA, LOG, GIOCATORI)
+    // =========================================================
+    async function addRoomLog(text, icon = "⚡") {
+      if (!db || !currentUser || !currentRoomCode) return;
+      try {
+        const logsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_logs`);
+        await addDoc(logsCol, {
+          text,
+          icon,
+          createdAt: Date.now(),
+          by: currentUserName
+        });
+      } catch (e) {
+        console.error("Errore log:", e);
+      }
+    }
+
+    async function createRoom() {
+      const nameInput = document.getElementById("create-username").value.replace(/[<>&"'`]/g, "").trim();
+      if (!nameInput) return showToast("Inserisci il tuo nome prima di creare la stanza.", "info");
+      if (!currentUser) return showToast("Connessione in corso, riprova tra un secondo.", "info");
+
+      currentUserName = nameInput;
+      const code = forcedCode || ("CM-" + Math.floor(1000 + Math.random() * 9000));
+      currentRoomCode = code;
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+      await setDoc(roomRef, {
+        code,
+        hostId: currentUser.uid,
+        season: 1,
+        npcBallon: null,
+        createdAt: Date.now(),
+        status: "active"
+      });
+
+      const playerRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${code}_players`, currentUser.uid);
+      await setDoc(playerRef, {
+        uid: currentUser.uid,
+        ownerName: currentUserName,
+        created: false,
+        status: "In preparazione",
+        age: 18,
+        gen: 72,
+        totalGA: 0,
+        totalPoints: 0,
+        trophies: 0,
+        votesReceived: 0,
+        history: []
+      });
+
+      await addRoomLog(`${currentUserName} ha creato la stanza ${code}`, "🏟️");
+      enterRoomUI(code);
+    }
+
+    async function joinRoom() {
+      const nameInput = document.getElementById("join-username").value.replace(/[<>&"'`]/g, "").trim();
+      const codeInput = document.getElementById("join-code").value.trim().toUpperCase();
+      if (!nameInput || !codeInput) return showToast("Inserisci sia il nome che il codice stanza.", "info");
+      if (!currentUser) return showToast("Connessione in corso, riprova tra un secondo.", "info");
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', codeInput);
+      const snap = await getDoc(roomRef);
+      if (!snap.exists()) return showToast("Stanza non trovata. Controlla il codice!", "info");
+
+      currentUserName = nameInput;
+      currentRoomCode = codeInput;
+
+      const playerRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${codeInput}_players`, currentUser.uid);
+      const pSnap = await getDoc(playerRef);
+      if (!pSnap.exists()) {
+        await setDoc(playerRef, {
+          uid: currentUser.uid,
+          ownerName: currentUserName,
+          created: false,
+          status: "In preparazione",
+          age: 18,
+          gen: 72,
+          totalGA: 0,
+          totalPoints: 0,
+          trophies: 0,
+          votesReceived: 0,
+          history: []
+        });
+      }
+
+      await addRoomLog(`${currentUserName} è entrato nella stanza!`, "👋");
+      enterRoomUI(codeInput);
+    }
+
+    function enterRoomUI(code) {
+      document.getElementById("view-entry").classList.add("hidden");
+      document.getElementById("view-app").classList.remove("hidden");
+      document.getElementById("bottom-nav").classList.remove("hidden");
+      document.getElementById("room-badge").classList.remove("hidden");
+      document.getElementById("room-badge").classList.add("flex");
+      document.getElementById("room-code-display").textContent = code;
+
+      subscribeToRoom(code);
+    }
+
+    function leaveRoom() {
+      if (roomUnsub) roomUnsub();
+      if (playersUnsub) playersUnsub();
+      if (logsUnsub) logsUnsub();
+      currentRoomCode = null;
+      document.getElementById("view-app").classList.add("hidden");
+      document.getElementById("bottom-nav").classList.add("hidden");
+      document.getElementById("room-badge").classList.add("hidden");
+      document.getElementById("view-entry").classList.remove("hidden");
+    }
+
+    function subscribeToRoom(code) {
+      // Room listener
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+      roomUnsub = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) return;
+        roomData = snap.data();
+        document.getElementById("lobby-season").textContent = roomData.season || 1;
+        renderNPCBallon();
+      }, (err) => console.error("Room snapshot error:", err));
+
+      // Players listener
+      const playersCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${code}_players`);
+      playersUnsub = onSnapshot(playersCol, (snap) => {
+        playersMap = {};
+        snap.forEach(d => {
+          playersMap[d.id] = d.data();
+        });
+        renderLobbyPlayers();
+        renderMyPlayerCard();
+        renderVotingCandidates();
+        renderRanking();
+      }, (err) => console.error("Players snapshot error:", err));
+
+      // Logs listener
+      const logsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${code}_logs`);
+      logsUnsub = onSnapshot(logsCol, (snap) => {
+        const logs = [];
+        snap.forEach(d => logs.push(d.data()));
+        logs.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        const container = document.getElementById("room-log");
+        container.innerHTML = logs.slice(0, 30).map(l => `
+          <div class="bg-pitch-950/75 border border-pitch-800 rounded-xl px-3 py-2 flex items-start gap-2">
+            <span>${l.icon || "⚡"}</span>
+            <span class="text-gray-200 leading-snug">${l.text}</span>
+          </div>
+        `).join("") || `<div class="text-gray-500 text-center py-2">Nessun evento ancora.</div>`;
+      }, (err) => console.error("Logs snapshot error:", err));
+    }
+
+    // =========================================================
+    // 7. RENDERING INTERFACCIA
+    // =========================================================
+    function renderLobbyPlayers() {
+      const list = Object.values(playersMap);
+      document.getElementById("players-count").textContent = list.length;
+
+      const container = document.getElementById("players-list");
+      container.innerHTML = list.map(p => {
+        const isRetired = p.status === "Ritirato";
+        const badgeColor = isRetired
+          ? "bg-gold-500/20 text-gold-400 border-gold-500/40"
+          : (p.created ? "bg-pitch-700 text-white border-pitch-500" : "bg-pitch-950 text-gray-400 border-pitch-700");
+        const statusText = isRetired ? "Ritirato a 36 anni - in attesa" : (p.created ? "In gioco" : "In creazione");
+
+        return `
+          <div class="bg-pitch-950/85 border border-pitch-700 rounded-xl p-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm text-white truncate">${p.created ? p.playerName : p.ownerName}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full border ${badgeColor} font-semibold whitespace-nowrap">${statusText}</span>
+              </div>
+              <div class="text-[11px] text-gray-400 mt-0.5 truncate">
+                ${p.created ? `${p.nationality} • ${p.club} (${p.league})` : `Utente: ${p.ownerName}`}
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-display text-lg text-gold-400 leading-none">${p.created ? p.gen + " GEN" : "--"}</div>
+              <div class="text-[10px] text-gray-400 mt-0.5">${p.created ? p.age + " anni" : ""}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Controllo se tutti i giocatori creati hanno raggiunto 36 anni
+      const createdPlayers = list.filter(p => p.created);
+      const allRetired = createdPlayers.length > 0 && createdPlayers.every(p => p.status === "Ritirato");
+      document.getElementById("final-banner").classList.toggle("hidden", !allRetired);
+      document.getElementById("room-phase-badge").textContent = allRetired ? "Carriera Conclusa" : "In corso";
+    }
+
+    function renderMyPlayerCard() {
+      const me = playersMap[currentUser?.uid];
+      if (!me) return;
+
+      const creator = document.getElementById("player-creator-card");
+      const active = document.getElementById("player-active-card");
+      const seasonLocked = document.getElementById("season-locked");
+      const seasonRetired = document.getElementById("season-retired");
+      const seasonWork = document.getElementById("season-workspace");
+
+      if (!me.created) {
+        creator.classList.remove("hidden");
+        active.classList.add("hidden");
+        seasonLocked.classList.remove("hidden");
+        seasonRetired.classList.add("hidden");
+        seasonWork.classList.add("hidden");
+        return;
+      }
+
+      creator.classList.add("hidden");
+      active.classList.remove("hidden");
+      seasonLocked.classList.add("hidden");
+
+      const isRetired = me.status === "Ritirato" || me.age >= 36;
+      seasonRetired.classList.toggle("hidden", !isRetired);
+      seasonWork.classList.toggle("hidden", isRetired);
+
+      document.getElementById("card-nat").textContent = me.nationality;
+      document.getElementById("card-name").textContent = me.playerName;
+      document.getElementById("card-club").textContent = me.club;
+      document.getElementById("card-league").textContent = `${LEAGUES[me.league]?.flag || ""} ${me.league}`;
+      document.getElementById("card-gen").textContent = me.gen;
+      document.getElementById("card-age").textContent = me.age;
+      document.getElementById("card-ga").textContent = me.totalGA || 0;
+      document.getElementById("card-trophies").textContent = me.trophies || 0;
+      document.getElementById("card-points").textContent = me.totalPoints || 0;
+      document.getElementById("card-retired-banner").classList.toggle("hidden", !isRetired);
+
+      document.getElementById("sim-club-name").textContent = me.club;
+      document.getElementById("sim-age").textContent = me.age;
+      document.getElementById("sim-gen").textContent = me.gen;
+
+      const histEl = document.getElementById("player-history-list");
+      const hist = me.history || [];
+      histEl.innerHTML = hist.length
+        ? hist.slice().reverse().map(h => `
+          <div class="bg-pitch-950/80 border border-pitch-700 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-white">${h.age} anni • ${h.club}</div>
+              <div class="text-[11px] text-gray-400">${h.leaguePos}° posto • ${h.goals}G / ${h.assists}A • GEN ${h.genAfter} (${h.genDelta >= 0 ? "+" : ""}${h.genDelta})</div>
+            </div>
+            <div class="text-right">
+              <div class="font-display text-base text-gold-400">+${h.points} pt</div>
+              <div class="text-[10px] text-gray-400">${h.trophiesWon} trofei</div>
+            </div>
+          </div>
+        `).join("")
+        : `<div class="text-gray-500 text-center py-2">Ancora nessuna stagione giocata.</div>`;
+    }
+
+    function renderVotingCandidates() {
+      const container = document.getElementById("voting-candidates");
+      const list = Object.values(playersMap).filter(p => p.created);
+      if (!list.length) {
+        container.innerHTML = `<div class="text-xs text-gray-500 text-center py-2">Nessun calciatore attivo da votare.</div>`;
+        return;
+      }
+      container.innerHTML = list.map(p => `
+        <div class="bg-pitch-950/85 border border-pitch-700 rounded-xl p-3 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-sm text-white">${p.playerName} <span class="text-xs text-gray-400">(${p.club})</span></div>
+            <div class="text-[11px] text-gold-400">Voti ricevuti: <strong>${p.votesReceived || 0}</strong></div>
+          </div>
+          <button data-vote-uid="${p.uid}" class="btn-vote btn-gold px-3.5 py-2 rounded-xl text-xs uppercase">
+            Vota
+          </button>
+        </div>
+      `).join("");
+
+      document.querySelectorAll(".btn-vote").forEach(btn => {
+        btn.onclick = async () => {
+          const targetUid = btn.getAttribute("data-vote-uid");
+          const target = playersMap[targetUid];
+          if (!target) return;
+          const ref = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`, targetUid);
+          await updateDoc(ref, {
+            votesReceived: (target.votesReceived || 0) + 1,
+            totalPoints: (target.totalPoints || 0) + 5
+          });
+          await addRoomLog(`${currentUserName} ha votato ${target.playerName} nel confronto stagionale (+5 pt)!`, "⭐");
+          showToast(`Voto assegnato a ${target.playerName}!`, "gold");
+        };
+      });
+    }
+
+    function renderNPCBallon() {
+      const npc = roomData?.npcBallon;
+      const box = document.getElementById("npc-ballon-card");
+      if (!npc) {
+        box.innerHTML = `<div class="text-xs text-gray-400">Nessun rivale esterno generato per questa stagione.</div>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-gold-400 font-bold">Rivale Esterno NPC</div>
+            <div class="font-display text-xl text-white">${npc.name}</div>
+            <div class="text-xs text-gray-300">${npc.club} • ${npc.ga} G/A • ${npc.trophies} trofei</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] text-gray-400 uppercase">Punteggio</div>
+            <div class="font-display text-2xl text-gold-400">${npc.score}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRanking() {
+      const list = Object.values(playersMap).filter(p => p.created);
+      list.sort((a, b) => (b.totalPoints || 0) - (a.totalPoints || 0));
+      const box = document.getElementById("ranking-table");
+      if (!list.length) {
+        box.innerHTML = `<div class="text-xs text-gray-500 text-center py-4">In attesa dei giocatori...</div>`;
+        return;
+      }
+      box.innerHTML = list.map((p, i) => `
+        <div class="bg-pitch-950/90 border ${i === 0 ? "border-gold-500" : "border-pitch-700"} rounded-xl p-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-8 h-8 rounded-lg ${i === 0 ? "bg-gold-500 text-pitch-950" : "bg-pitch-800 text-gray-300"} font-display text-lg flex items-center justify-center shrink-0">
+              ${i + 1}
+            </div>
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-white truncate flex items-center gap-1.5">${crest(p.club, 16)}${p.playerName}</div>
+              <div class="text-[11px] text-gray-400 truncate">${p.totalGA || 0} G/A • ${p.trophies || 0} trofei • Picco ${p.peakGen || p.gen} GEN</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-display text-xl text-gold-400 leading-none">${p.totalPoints || 0}</div>
+            <div class="text-[10px] text-gray-400">punti</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderLeagueBrowser() {
+      const league = document.getElementById("browse-league-select").value;
+      const clubs = LEAGUES[league].clubs;
+      document.getElementById("browse-league-list").innerHTML = clubs.map((c, idx) => {
+        const rank = idx + 1;
+        const badge = rank <= 5 ? "text-gold-400 border-gold-500/40" : (rank <= 15 ? "text-gray-200 border-pitch-600" : "text-gray-400 border-pitch-700");
+        return `
+          <div class="bg-pitch-950/75 border ${badge} rounded-lg px-3 py-1.5 flex items-center justify-between">
+            <span class="flex items-center gap-2">${crest(c, 18)}<strong>${rank}ª</strong> ${c}</span>
+            <span class="text-[10px] uppercase opacity-80">${getTierLabel(rank)}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // =========================================================
+    // 8. EVENTI & AZIONI UTENTE
+    // =========================================================
+    document.getElementById("btn-create-room").onclick = createRoom;
+    document.getElementById("btn-join-room").onclick = joinRoom;
+    document.getElementById("btn-leave-room").onclick = leaveRoom;
+    document.getElementById("copy-room-btn").onclick = () => copyText(currentRoomCode);
+
+    // Navigazione Tab
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.onclick = () => {
+        const target = btn.getAttribute("data-tab");
+        document.querySelectorAll(".nav-btn").forEach(b => {
+          b.classList.remove("tab-active");
+          b.classList.add("text-gray-400");
+        });
+        btn.classList.add("tab-active");
+        btn.classList.remove("text-gray-400");
+
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+        document.getElementById(target).classList.remove("hidden");
+      };
+    });
+
+    // Creazione giocatore
+    document.getElementById("btn-spin-age").onclick = () => {
+      draftAge = spinWeightedAge();
+      document.getElementById("p-age-badge").textContent = draftAge;
+      showToast(`Età estratta: ${draftAge} anni!`, "gold");
+    };
+
+    document.getElementById("btn-random-gen").onclick = () => {
+      const g = Math.floor(65 + Math.random() * 16);
+      document.getElementById("p-gen").value = g;
+    };
+
+    document.getElementById("btn-spin-init-club").onclick = () => {
+      const league = spinLeagueWeighted();
+      const clubObj = spinRandomClubInLeague(league, false);
+      draftInitClub = { league, club: clubObj.name, rank: clubObj.rank, tier: clubObj.tier };
+      document.getElementById("init-club-preview").innerHTML = `
+        <span>${LEAGUES[league].flag} ${clubObj.name} <span class="text-xs text-gray-400">(${league})</span></span>
+        <span class="text-xs text-gold-400 font-bold">${clubObj.rank}ª • ${clubObj.tier}</span>
+      `;
+    };
+
+    document.getElementById("btn-confirm-player").onclick = async () => {
+      const pName = document.getElementById("p-name").value.replace(/[<>&"'`]/g, "").trim();
+      const nat = document.getElementById("p-nationality").value;
+      const gen = Math.min(80, Math.max(65, parseInt(document.getElementById("p-gen").value, 10) || 72));
+      if (!pName) return showToast("Inserisci il nome del calciatore!", "info");
+      if (!draftAge) return showToast("Gira prima la ruota dell'età!", "info");
+      if (!draftInitClub) return showToast("Estrai prima campionato e club!", "info");
+
+      const ref = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`, currentUser.uid);
+      await updateDoc(ref, {
+        created: true,
+        status: "In gioco",
+        playerName: pName,
+        nationality: nat,
+        age: draftAge,
+        startAge: draftAge,
+        gen,
+        peakGen: gen,
+        league: draftInitClub.league,
+        club: draftInitClub.club,
+        totalGA: 0,
+        totalPoints: 0,
+        trophies: 0,
+        history: []
+      });
+
+      await addRoomLog(`${pName} (${nat}, ${draftAge} anni, ${gen} GEN) ha firmato per il ${draftInitClub.club}!`, "✍️");
+      showToast("Calciatore creato! Buona carriera!", "gold");
+    };
+
+    // Simulazione stagione
+    document.getElementById("btn-sim-league").onclick = () => {
+      const me = playersMap[currentUser?.uid];
+      if (!me) return;
+      const clubRank = getClubRank(me.league, me.club);
+      // I Top 5 hanno molta più probabilità di arrivare in alto
+      const bonus = clubRank <= 5 ? -4 : (clubRank <= 12 ? 0 : 4);
+      const genAdj = Math.floor((76 - me.gen) / 4);
+      const rawPos = Math.floor(Math.random() * 14) + 1 + bonus + genAdj;
+      const pos = Math.min(20, Math.max(1, rawPos));
+
+      seasonDraft.leaguePos = pos;
+      seasonDraft.euroComp = pos <= 4 ? "Champions League" : (pos <= 7 ? "Europa League" : "Nessuna");
+
+      document.getElementById("sim-league-pos").textContent = `${pos}° posto (${seasonDraft.euroComp})`;
+      document.getElementById("sim-eurocup-title").textContent = seasonDraft.euroComp;
+      document.getElementById("sim-eurocup-res").textContent = seasonDraft.euroComp === "Nessuna" ? "Non qualificato" : "Tira dado!";
+      showToast(`Campionato simulato: ${pos}° posto!`, "gold");
+    };
+
+    document.getElementById("btn-sim-natcup").onclick = () => {
+      const r = rollDice();
+      seasonDraft.natCupRoll = r;
+      seasonDraft.natCupWon = r === 6;
+      document.getElementById("sim-natcup-res").textContent = r === 6 ? `Dado 6: VINTA! (+1 pt)` : `Dado ${r}: Eliminato`;
+    };
+
+    document.getElementById("btn-sim-eurocup").onclick = () => {
+      if (!seasonDraft.euroComp || seasonDraft.euroComp === "Nessuna") {
+        return showToast("Non sei qualificato in coppe europee quest'anno.", "info");
+      }
+      const r = rollDice();
+      const res = getCupStageFromDice(r);
+      seasonDraft.euroCupRoll = r;
+      seasonDraft.euroCupStage = res.stage;
+      document.getElementById("sim-eurocup-res").textContent = `Dado ${r}: ${res.stage}`;
+    };
+
+    document.getElementById("btn-sim-intlcup").onclick = () => {
+      const r = rollDice();
+      const res = getCupStageFromDice(r);
+      seasonDraft.intlCupPlayed = true;
+      seasonDraft.intlCupRoll = r;
+      seasonDraft.intlCupStage = res.stage;
+      document.getElementById("sim-intlcup-res").textContent = `Dado ${r}: ${res.stage}`;
+    };
+
+    document.getElementById("btn-spin-goals").onclick = () => {
+      const me = playersMap[currentUser?.uid];
+      seasonDraft.goals = spinGAValue(me?.gen || 72);
+      document.getElementById("sim-goals-val").textContent = seasonDraft.goals;
+      document.getElementById("sim-ga-total").textContent = (seasonDraft.goals || 0) + (seasonDraft.assists || 0);
+    };
+
+    document.getElementById("btn-spin-assists").onclick = () => {
+      const me = playersMap[currentUser?.uid];
+      seasonDraft.assists = Math.max(0, Math.floor(spinGAValue(me?.gen || 72) * 0.65));
+      document.getElementById("sim-assists-val").textContent = seasonDraft.assists;
+      document.getElementById("sim-ga-total").textContent = (seasonDraft.goals || 0) + (seasonDraft.assists || 0);
+    };
+
+    document.getElementById("btn-spin-gen").onclick = () => {
+      const me = playersMap[currentUser?.uid];
+      const q = evaluateSeasonQuality(seasonDraft);
+      const delta = spinGenDelta(q, me?.age || 18);
+      seasonDraft.genDelta = delta;
+      document.getElementById("sim-season-quality").textContent = `Qualità: ${q}`;
+      document.getElementById("sim-gen-delta").textContent = `${delta >= 0 ? "+" : ""}${delta}`;
+    };
+
+    document.getElementById("btn-spin-market").onclick = () => {
+      const q = evaluateSeasonQuality(seasonDraft);
+      const r = Math.random();
+      if (r < 0.45) {
+        seasonDraft.marketResult = "Resta / Rinnova";
+        seasonDraft.newClub = null;
+        seasonDraft.newLeague = null;
+      } else {
+        const league = spinLeagueWeighted();
+        const clubObj = spinRandomClubInLeague(league, q === "Positiva");
+        seasonDraft.marketResult = `Trasferimento: ${clubObj.name}`;
+        seasonDraft.newClub = clubObj.name;
+        seasonDraft.newLeague = league;
+      }
+      document.getElementById("sim-market-res").textContent = seasonDraft.marketResult;
+    };
+
+    document.getElementById("btn-save-season").onclick = async () => {
+      const me = playersMap[currentUser?.uid];
+      if (!me) return;
+      if (seasonDraft.leaguePos === null || seasonDraft.goals === null || seasonDraft.assists === null || seasonDraft.genDelta === null) {
+        return showToast("Completa Campionato, Gol, Assist e Ruota GEN prima di salvare!", "info");
+      }
+
+      const ga = seasonDraft.goals + seasonDraft.assists;
+      let trophiesWon = 0;
+      let pts = ga;
+      if (seasonDraft.leaguePos === 1) { pts += 8; trophiesWon++; }
+      if (seasonDraft.natCupWon) { pts += 1; trophiesWon++; }
+      if (seasonDraft.euroCupRoll === 6) {
+        pts += seasonDraft.euroComp === "Champions League" ? 12 : 7;
+        trophiesWon++;
+      }
+      if (seasonDraft.intlCupRoll === 6) { pts += 15; trophiesWon++; }
+
+      const newGen = Math.min(99, Math.max(50, me.gen + seasonDraft.genDelta));
+      const nextAge = me.age + 1;
+      const isNowRetired = nextAge >= 36;
+      const finalClub = seasonDraft.newClub || me.club;
+      const finalLeague = seasonDraft.newLeague || me.league;
+
+      const entry = {
+        age: me.age,
+        club: me.club,
+        leaguePos: seasonDraft.leaguePos,
+        goals: seasonDraft.goals,
+        assists: seasonDraft.assists,
+        genDelta: seasonDraft.genDelta,
+        genAfter: newGen,
+        trophiesWon,
+        points: pts
+      };
+
+      const ref = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`, currentUser.uid);
+      await updateDoc(ref, {
+        age: nextAge,
+        gen: newGen,
+        peakGen: Math.max(me.peakGen || me.gen, newGen),
+        club: finalClub,
+        league: finalLeague,
+        totalGA: (me.totalGA || 0) + ga,
+        totalPoints: (me.totalPoints || 0) + pts,
+        trophies: (me.trophies || 0) + trophiesWon,
+        status: isNowRetired ? "Ritirato" : "In gioco",
+        history: [...(me.history || []), entry]
+      });
+
+      await addRoomLog(`${me.playerName} ha chiuso la stagione (${me.age} anni): ${ga} G/A, ${pts} pt, GEN ${newGen}${isNowRetired ? " — RITIRATO A 36 ANNI!" : ""}`, isNowRetired ? "🏁" : "📊");
+
+      seasonDraft = resetSeasonDraft();
+      document.getElementById("sim-league-pos").textContent = "In attesa";
+      document.getElementById("sim-natcup-res").textContent = "Tira dado";
+      document.getElementById("sim-eurocup-res").textContent = "Prima simula lega";
+      document.getElementById("sim-intlcup-res").textContent = "Verifica turno";
+      document.getElementById("sim-goals-val").textContent = "--";
+      document.getElementById("sim-assists-val").textContent = "--";
+      document.getElementById("sim-ga-total").textContent = "0";
+      document.getElementById("sim-gen-delta").textContent = "--";
+      document.getElementById("sim-market-res").textContent = "--";
+      document.getElementById("sim-season-quality").textContent = "Qualità: --";
+
+      showToast(isNowRetired ? "Hai raggiunto i 36 anni! Attendi gli altri." : "Stagione salvata!", "gold");
+    };
+
+    // Ruote & Dadi liberi
+    document.getElementById("btn-free-dice").onclick = async () => {
+      const box = document.getElementById("free-dice-box");
+      box.classList.remove("animate-dice");
+      void box.offsetWidth;
+      box.classList.add("animate-dice");
+      const r = rollDice();
+      box.textContent = r;
+      const stage = getCupStageFromDice(r).stage;
+      document.getElementById("free-dice-desc").textContent = `Esito Coppe: ${stage}`;
+      await addRoomLog(`${currentUserName} ha lanciato il dado: ${r} (${stage})`, "🎲");
+    };
+
+    document.getElementById("btn-free-club").onclick = async () => {
+      const league = spinLeagueWeighted();
+      const club = spinRandomClubInLeague(league, false);
+      document.getElementById("free-wheel-result").innerHTML = `
+        <div class="text-xs text-gray-400">${LEAGUES[league].flag} ${league}</div>
+        <div class="font-display text-2xl text-gold-400">${club.name}</div>
+        <div class="text-[11px] text-gray-300">${club.rank}ª in classifica • ${club.tier}</div>
+      `;
+      await addRoomLog(`${currentUserName} ha girato la ruota club: ${club.name} (${league})`, "🎡");
+    };
+
+    document.getElementById("browse-league-select").onchange = renderLeagueBrowser;
+
+    // NPC Pallone d'Oro
+    document.getElementById("btn-gen-npc").onclick = async () => {
+      const name = NPC_NAMES[Math.floor(Math.random() * NPC_NAMES.length)];
+      const league = spinLeagueWeighted();
+      const club = spinRandomClubInLeague(league, true).name;
+      const ga = 38 + Math.floor(Math.random() * 24);
+      const trophies = 1 + Math.floor(Math.random() * 3);
+      const npc = { name, club, ga, trophies, score: ga + trophies * 8 };
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomCode);
+      await updateDoc(roomRef, { npcBallon: npc });
+      await addRoomLog(`Rivale NPC Pallone d'Oro generato: ${name} (${club}, ${ga} G/A, ${npc.score} pt)`, "🤖");
+      showToast("Giocatore esterno NPC generato!", "gold");
+    };
+
+    document.getElementById("btn-assign-ballon").onclick = () => {
+      const npc = roomData?.npcBallon;
+      const players = Object.values(playersMap).filter(p => p.created);
+      if (!players.length) return showToast("Nessun giocatore attivo.", "info");
+
+      let best = { name: npc?.name || "NPC", score: npc?.score || 0, isNpc: true };
+      for (const p of players) {
+        const last = (p.history || [])[(p.history || []).length - 1];
+        const s = last ? last.points : 0;
+        if (s > best.score) best = { name: p.playerName, score: s, isNpc: false, uid: p.uid };
+      }
+
+      if (best.isNpc) {
+        showModal("Pallone d'Oro all'Esterno!", `Il Pallone d'Oro viene vinto dal rivale NPC ${best.name} (${best.score} pt)!`);
+      } else {
+        showModal("Pallone d'Oro!", `Complimenti! ${best.name} vince il Pallone d'Oro con ${best.score} punti (+15 pt bonus)!`, async () => {
+          const ref = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`, best.uid);
+          const p = playersMap[best.uid];
+          await updateDoc(ref, {
+            totalPoints: (p.totalPoints || 0) + 15,
+            trophies: (p.trophies || 0) + 1
+          });
+          await addRoomLog(`${best.name} ha vinto il Pallone d'Oro (+15 pt)!`, "🏆");
+        });
+      }
+    };
+
+    // Avvio
+    window.addEventListener("load", () => {
+      populateNationalities();
+      renderLeagueBrowser();
+      // ===== NOVITÀ: offline, avatar, bacheca, carte vita =====
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const PDOC = (uid) => doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`, uid);
+
+      // --- Database locale (stessa interfaccia, salvato nel browser) ---
+      function makeLocalDb() {
+        const KEY = 'cmt_local_v1'; let store = {}; const subs = [];
+        try { store = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+        const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+        const notify = () => subs.slice().forEach(f => f());
+        const snapDoc = (p) => ({ id: p.split('/').pop(), exists: p in store, data: () => (p in store ? JSON.parse(JSON.stringify(store[p])) : undefined) });
+        const kids = (c) => Object.keys(store).filter(k => k.startsWith(c + '/') && k.split('/').length === c.split('/').length + 1);
+        const sub = (f) => { subs.push(f); setTimeout(f, 0); return () => { const i = subs.indexOf(f); if (i >= 0) subs.splice(i, 1); }; };
+        return {
+          dump: () => JSON.stringify(store),
+          purge: (pre) => { Object.keys(store).forEach(k => { if (pre.some(x => k.startsWith(x))) delete store[k]; }); save(); notify(); },
+          load: (t) => { store = JSON.parse(t); save(); notify(); },
+          doc: (p) => ({
+            get: async () => snapDoc(p),
+            delete: async () => { delete store[p]; save(); notify(); },
+            set: async (d) => { store[p] = JSON.parse(JSON.stringify(d)); save(); notify(); },
+            update: async (d) => { store[p] = { ...(store[p] || {}), ...JSON.parse(JSON.stringify(d)) }; save(); notify(); },
+            onSnapshot: (cb) => sub(() => cb(snapDoc(p)))
+          }),
+          collection: (c) => ({
+            add: async (d) => { store[c + '/' + Date.now() + Math.random().toString(36).slice(2, 6)] = d; save(); notify(); },
+            onSnapshot: (cb) => sub(() => cb({ docs: kids(c).map(snapDoc) }))
+          })
+        };
+      }
+      const onlineState = { cap: null, user: null };
+      let localDb = null, offlineMode = false;
+      const restoreOnline = () => {
+        if (!offlineMode) return;
+        offlineMode = false; forcedCode = null; _dbCap = onlineState.cap; db = _dbCap; currentUser = onlineState.user;
+      };
+      document.getElementById('view-entry').insertAdjacentHTML('beforeend', `
+        <div id="offline-box" class="glass-card rounded-2xl p-5 space-y-3">
+          <h3 class="font-display text-lg text-gold-400 uppercase"><i class="fa-solid fa-user"></i> Carriera offline (da solo)</h3>
+          <p class="text-xs text-gray-400">Fino a 5 carriere salvate sul tuo dispositivo. Usa il backup per non perderle.</p><div id="slots-offline" class="space-y-2"></div><div id="offline-record" class="space-y-1"></div>
+          <input id="off-name" type="text" maxlength="20" placeholder="Il tuo nome" class="w-full bg-pitch-950/80 border border-pitch-600 rounded-xl px-4 py-3 text-sm text-white outline-none">
+          <button id="btn-offline" class="btn-gold w-full py-3 rounded-xl text-sm uppercase">Nuova carriera offline</button>
+          <textarea id="off-backup" rows="2" placeholder="Backup JSON: esporta per copiarlo, incolla qui per importare" class="w-full bg-pitch-950/80 border border-pitch-600 rounded-xl px-3 py-2 text-[11px] text-gray-300 outline-none"></textarea>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-off-export" class="py-2.5 rounded-xl bg-pitch-700 border border-gold-500/40 text-gold-400 text-xs font-bold">Esporta backup</button>
+            <button id="btn-off-import" class="py-2.5 rounded-xl bg-pitch-700 border border-gold-500/40 text-gold-400 text-xs font-bold">Importa backup</button>
+          </div>
+        </div>`);
+      document.getElementById('view-entry').addEventListener('click', (e) => { if (!e.target.closest('#offline-box')) restoreOnline(); }, true);
+      const useLocal = () => {
+        if (!localDb) localDb = makeLocalDb();
+        if (!offlineMode) { onlineState.cap = _dbCap; onlineState.user = currentUser; }
+        offlineMode = true; _dbCap = localDb; db = localDb; currentUser = { uid: 'local' };
+      };
+      document.getElementById('btn-offline').onclick = async () => {
+        const name = document.getElementById('off-name').value.replace(/[<>&"'`]/g, '').trim();
+        if (!name) return showToast('Inserisci il tuo nome.', 'info');
+        useLocal();
+        const exists = (await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', 'CM-LOCAL'))).exists();
+        if (exists) {
+          document.getElementById('join-username').value = name;
+          document.getElementById('join-code').value = 'CM-LOCAL';
+          joinRoom();
+        } else {
+          document.getElementById('create-username').value = name;
+          forcedCode = 'CM-LOCAL';
+          createRoom();
+        }
+      };
+      document.getElementById('btn-off-export').onclick = () => {
+        useLocal(); document.getElementById('off-backup').value = localDb.dump();
+        document.getElementById('off-backup').select();
+        showToast('Backup pronto: copia il testo e conservalo.', 'gold');
+      };
+      document.getElementById('btn-off-import').onclick = () => {
+        try { useLocal(); localDb.load(document.getElementById('off-backup').value); showToast('Backup importato! Premi Gioca offline.', 'gold'); }
+        catch (e) { showToast('Backup non valido.', 'info'); }
+      };
+
+      // --- Avatar e maglie ---
+      const SKIN = ['#f2c9a0', '#d9a679', '#b57b50', '#7a4a2b'], HAIR = ['#1b1b1b', '#5a3a1a', '#d8b04a', '#c2410c', '#e5e7eb'];
+      const KIT = ['#dc2626', '#2563eb', '#16a34a', '#eab308', '#7c3aed', '#f3f4f6'], STYLES = ['Liscia', 'Righe', 'Fasce'], FACES = ['😊', '😐', '😁'];
+      function avatarSVG(a, size = 64, num) {
+        a = a || {}; const s = SKIN[a.skin || 0], h = HAIR[a.hair || 0], k = KIT[a.kit || 0], st = a.style || 0, f = a.face || 0, n = num ?? a.num ?? 10;
+        const dark = (a.kit === 3 || a.kit === 5);
+        const deco = st === 1 ? [18, 28, 38, 48].map(x => `<rect x="${x}" y="46" width="5" height="18" fill="#00000033"/>`).join('') : st === 2 ? '<rect x="10" y="52" width="44" height="6" fill="#00000033"/>' : '';
+        const mouth = f === 1 ? '<path d="M27 38h10" stroke="#222" stroke-width="2"/>' : f === 2 ? '<path d="M25 36q7 8 14 0z" fill="#fff" stroke="#222"/>' : '<path d="M26 36q6 6 12 0" stroke="#222" stroke-width="2" fill="none"/>';
+        return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" style="border-radius:14px;background:#111111"><path d="M10 64c0-14 9-20 22-20s22 6 22 20z" fill="${k}"/>${deco}<text x="32" y="60" text-anchor="middle" font-size="10" font-weight="700" fill="${dark ? '#111' : '#fff'}">${Number(n) || 10}</text><circle cx="32" cy="29" r="13" fill="${s}"/><path d="M18 28q0-15 14-15t14 15q-6-7-14-7t-14 7z" fill="${h}"/><circle cx="27" cy="29" r="1.8" fill="#222"/><circle cx="37" cy="29" r="1.8" fill="#222"/>${mouth}</svg>`;
+      }
+      const nickname = (m) => (m.totalGA || 0) >= 60 ? 'Il Bomber' : m.gen >= 88 ? 'Il Fenomeno' : (m.trophies || 0) >= 5 ? 'Il Vincente' : m.age <= 19 ? 'La Promessa' : 'Il Professionista';
+      document.getElementById('player-active-card').insertAdjacentHTML('afterbegin', '<div id="extras-box" class="glass-card rounded-2xl p-4 space-y-3"></div>');
+      const extrasBox = document.getElementById('extras-box');
+      function renderExtras() {
+        const me = playersMap[currentUser?.uid]; if (!me || !me.created) return;
+        const av = me.avatar || {}, hap = me.happiness ?? 60, hist = me.history || [];
+        const titles = hist.filter(h => h.leaguePos === 1).length;
+        const sig = JSON.stringify([av, hap, me.love, me.trophies, titles, hist.length, me.age, me.club, me.contractLeft, me.avatarLocked]);
+        if (extrasBox.dataset.sig === sig) return; extrasBox.dataset.sig = sig;
+        const sw = (key, arr) => arr.map((c, i) => `<button data-av="${key}" data-i="${i}" class="w-7 h-7 rounded-full border-2 ${(av[key] || 0) === i ? 'border-gold-400' : 'border-transparent'}" style="background:${c}"></button>`).join('');
+        const tx = (key, arr) => arr.map((c, i) => `<button data-av="${key}" data-i="${i}" class="px-2.5 py-1 rounded-lg text-xs border ${(av[key] || 0) === i ? 'border-gold-400 text-gold-400' : 'border-pitch-600 text-gray-300'}">${c}</button>`).join('');
+        const col = hap >= 70 ? '#4ade80' : hap >= 35 ? '#ef4444' : '#f87171';
+        extrasBox.innerHTML = `
+          <div class="flex items-center gap-3">${avatarSVG(av, 72, me.num)}
+            <div class="flex-1 min-w-0"><div class="font-display text-lg text-white truncate">${me.playerName}</div>
+              <div class="text-[11px] text-gold-400">${nickname(me)} • ${me.love || 'Single'}</div>
+              <div class="text-[11px] text-gray-300 flex items-center gap-1">${crest(me.club, 14)} ${me.club} • contratto ${me.contractLeft ?? '-'} stag.</div>
+              <div class="text-[10px] text-gray-400 mt-1">Felicità ${hap}/100 • gol ${Math.round((hap - 60) / 60 * 40) >= 0 ? '+' : ''}${Math.round((hap - 60) / 60 * 40)}% (60 = neutro)</div>
+              <div class="h-2 rounded-full bg-pitch-950 overflow-hidden"><div style="width:${hap}%;background:${col}" class="h-2"></div></div></div></div>
+          ${me.avatarLocked ? '' : `          <div class="flex flex-wrap gap-1.5 items-center text-[10px] text-gray-400">Pelle ${sw('skin', SKIN)}</div>
+          <div class="flex flex-wrap gap-1.5 items-center text-[10px] text-gray-400">Capelli ${sw('hair', HAIR)}</div>
+          <div class="flex flex-wrap gap-1.5 items-center text-[10px] text-gray-400">Maglia ${sw('kit', KIT)}</div>
+          <div class="flex flex-wrap gap-1.5 items-center text-[10px] text-gray-400">Stile ${tx('style', STYLES)}</div>
+          <div class="flex flex-wrap gap-1.5 items-center text-[10px] text-gray-400">Faccia ${tx('face', FACES)} <span class="ml-2">N°</span>
+            <input data-num type="number" min="1" max="99" value="${me.num || 10}" class="w-14 bg-pitch-950 border border-pitch-600 rounded-lg px-2 py-1 text-xs text-white"></div>
+<button data-lock class="btn-gold w-full py-2 rounded-xl text-xs uppercase">Conferma il look (una sola volta)</button>`}
+          <div class="border-t border-pitch-700 pt-3"><div class="text-xs font-bold text-white mb-1">Bacheca trofei</div>
+            <div class="text-lg leading-6">${'🏆'.repeat(Math.min(me.trophies || 0, 24)) || '<span class="text-xs text-gray-500">Ancora vuota</span>'}</div>
+            <div class="text-[11px] text-gray-400 mt-1">${titles} campionati • ${me.trophies || 0} trofei • ${hist.length} stagioni • picco GEN ${me.peakGen || me.gen}</div></div>`;
+      }
+      extrasBox.onclick = (e) => {
+        if (e.target.closest('[data-lock]')) { updateDoc(PDOC(currentUser.uid), { avatarLocked: true }); return; }
+        const b = e.target.closest('[data-av]'); const me = playersMap[currentUser?.uid]; if (!b || !me || me.avatarLocked) return;
+        updateDoc(PDOC(currentUser.uid), { avatar: { ...(me.avatar || {}), [b.dataset.av]: +b.dataset.i } });
+      };
+      extrasBox.onchange = (e) => {
+        if (e.target.matches('[data-num]') && !playersMap[currentUser?.uid]?.avatarLocked) updateDoc(PDOC(currentUser.uid), { num: clamp(parseInt(e.target.value) || 10, 1, 99) });
+      };
+      const _rmp = renderMyPlayerCard; renderMyPlayerCard = function () { _rmp(); renderExtras(); };
+
+      // Medagliere della stanza nella classifica
+      document.getElementById('tab-ranking').insertAdjacentHTML('afterbegin', '<div class="glass-card rounded-2xl p-4"><h3 class="font-display text-base text-gold-400 uppercase mb-2">Medagliere</h3><div id="medal-board" class="space-y-1.5 text-xs"></div></div>');
+      const _rr = renderRanking; renderRanking = function () {
+        _rr();
+        const list = Object.values(playersMap).filter(p => p.created).sort((a, b) => (b.trophies || 0) - (a.trophies || 0));
+        document.getElementById('medal-board').innerHTML = list.map(p => `<div class="flex items-center gap-2">${avatarSVG(p.avatar, 28, p.num)}<span class="flex-1 truncate text-white">${p.playerName}</span><span class="text-gold-400">🏆 ${p.trophies || 0}</span><span class="text-gray-400">🥇 ${(p.history || []).filter(h => h.leaguePos === 1).length}</span></div>`).join('') || '<div class="text-gray-500">Nessun giocatore ancora.</div>';
+      };
+
+      // --- Carte Vita (una a stagione) ---
+      const CARDS = [
+        { k: '📰', t: 'Prima pagina', d: 'I giornali ti dedicano un titolone dopo la partita.', a: { l: 'Goditi la fama', h: 12 } },
+        { k: '📰', t: 'Polemica social', d: 'Un tuo post fa discutere tutti.', a: { l: 'Chiedi scusa', h: -5 }, b: { l: 'Rilancia', h: 8, pts: -1 } },
+        { k: '💘', t: 'Colpo di fulmine', d: 'Conosci qualcuno a una cena di beneficenza.', a: { l: 'Fatti avanti', h: 15, love: 'In coppia' }, b: { l: 'Resta concentrato', gen: 1, h: -3 } },
+        { k: '💔', t: 'Crisi di coppia', d: 'Le trasferte pesano sulla relazione.', a: { l: 'Pausa', h: -10, love: 'Single' }, b: { l: 'Parlatene', h: 5 } },
+        { k: '💍', t: 'La proposta', d: 'Pensi al grande passo.', a: { l: 'Sì, lo faccio!', h: 20, love: 'Sposato' }, b: { l: 'Meglio aspettare', h: -2 } },
+        { k: '😊', t: 'Giornata perfetta', d: 'Tutto gira per il verso giusto.', a: { l: 'Che bello', h: 10 } },
+        { k: '🍀', t: 'Bonus sponsor', d: 'Nuovo contratto pubblicitario.', a: { l: 'Firma', pts: 2, h: 5 } },
+        { k: '🤕', t: 'Piccolo infortunio', d: 'Ti fermi in allenamento.', a: { l: 'Riposa', h: -3 }, b: { l: 'Stringi i denti', gen: -1, pts: 2 } },
+        { k: '🧑‍🏫', t: 'Mister dedicato', d: 'Un allenatore ti segue di persona.', a: { l: 'Accetta', gen: 1, h: 3 } },
+        { k: '💸', t: 'Spese pazze', d: 'Ti scappa una supercar.', a: { l: 'Compra', h: 10, pts: -1 }, b: { l: 'Rinuncia', h: -4, pts: 1 } },
+        { k: '🐶', t: 'Nuovo cucciolo', d: 'Adotti un cane e il morale vola.', a: { l: 'Evviva', h: 10 } },
+        { k: '🌧️', t: 'Settimana no', d: 'Niente va come deve.', a: { l: 'Pazienza', h: -8 } }
+      ];
+      async function applyCard(me, c, o) {
+        const hap = clamp((me.happiness ?? 60) + (o.h || 0), 0, 100), gen = clamp(me.gen + (o.gen || 0), 40, 99);
+        await updateDoc(PDOC(currentUser.uid), { happiness: hap, gen, peakGen: Math.max(me.peakGen || me.gen, gen), totalPoints: Math.max(0, (me.totalPoints || 0) + (o.pts || 0)), love: o.love || me.love || 'Single', cardAge: me.age });
+        showToast(`${c.k} ${c.t}: ${o.l}`, 'gold');
+        addRoomLog(`${currentUserName} pesca "${c.t}" e sceglie: ${o.l}`, c.k);
+      }
+      // ===== V2: pagina unica, stagione automatica, contratti, morale, mondiale =====
+      const $ = (id) => document.getElementById(id);
+      const fresh = async () => (await getDoc(PDOC(currentUser.uid))).data();
+      const rnd = (n) => Math.floor(Math.random() * n);
+      function ask(title, body, la, lb) {
+        return new Promise((res) => {
+          const m = $('custom-modal'), bc = $('modal-confirm'), bx = $('modal-cancel');
+          showModal(title, body, null, !!lb);
+          const hide = () => { m.classList.add('hidden'); m.classList.remove('flex'); bc.textContent = 'Ok'; bx.textContent = 'Annulla'; };
+          bc.textContent = la || 'Ok'; bx.textContent = lb || 'Annulla';
+          bc.onclick = () => { hide(); res('a'); };
+          bx.onclick = () => { hide(); res(lb ? 'b' : 'a'); };
+        });
+      }
+
+      // Una sola pagina che scorre, con sezioni nell'ordine di gioco
+      const st = document.createElement('style');
+      st.textContent = '#bottom-nav{display:none!important} #tab-season button:not(#btn-play-season){display:none!important} details>summary{list-style:none} details>summary::-webkit-details-marker{display:none}';
+      document.head.appendChild(st);
+      const appView = $('view-app');
+      $('room-log').closest('.glass-card').style.display = 'none';
+      $('tab-ranking').insertAdjacentHTML('beforebegin', '<section id="tab-game" class="space-y-3"><div id="game-box" class="space-y-3"></div></section>');
+      $('tab-ranking').insertAdjacentHTML('beforebegin', '<section id="tab-obj"><div id="obj-box" class="space-y-2"></div></section><section id="tab-chat" class="space-y-2"></section><section id="tab-stats" class="space-y-3"></section>');
+      [['tab-player', '🧑 Il mio giocatore', 1], ['tab-game', '📅 Stagione', 1], ['tab-obj', '🎯 Obiettivi e sfida', 0], ['tab-stats', '📈 Statistiche e rivalità', 0], ['tab-ranking', '🏆 Classifica stanza', 1], ['tab-chat', '💬 Chat della stanza', 0], ['tab-lobby', '👥 Stanza e giocatori', 0]].forEach(([id, title, open]) => {
+        const p = $(id); p.classList.remove('hidden');
+        const d = document.createElement('details'); d.className = 'glass-card rounded-2xl p-3'; d.open = !!open;
+        d.innerHTML = `<summary class="font-display text-lg uppercase text-white cursor-pointer py-1 flex justify-between">${title}<span class="text-gold-400 text-sm">▾</span></summary><div class="pt-3"></div>`;
+        appView.appendChild(d); d.lastChild.appendChild(p);
+      });
+
+      // Niente rigiri: l'estrazione iniziale si fa una volta sola
+      const spinBtns = ['btn-spin-age', 'btn-random-gen', 'btn-spin-init-club'];
+      spinBtns.forEach((id) => { const b = $(id), o = b.onclick; b.onclick = (e) => { if (b.disabled) return; o(e); b.disabled = true; b.classList.add('opacity-40'); }; });
+
+      // Morale che pesa sulle prestazioni
+      const hapOf = () => playersMap[currentUser?.uid]?.happiness ?? 60;
+      const _sga = spinGAValue; spinGAValue = function (gen) { let v = _sga(gen); if (Math.random() < 0.08) v *= 0.4; return Math.max(0, Math.round(v * (1 + (hapOf() - 60) / 60 * 0.4) * coachGA())); };
+      const _sgd = spinGenDelta; spinGenDelta = function (q, age) { let d = _sgd(q, age); const m = playersMap[currentUser?.uid], h = hapOf(); if (h <= 35) d -= 1; else if (h >= 75 && Math.random() < 0.45) d += 1; if (m && m.gen >= 88 && q !== 'Positiva' && Math.random() < 0.3) d -= 1; if (m && m.created && coachOf(m).gen && q !== 'Negativa' && Math.random() < 0.25) d += 1; if (q === 'Positiva') d = Math.max(d, 1); if (q === 'Negativa') d = Math.min(d, 0); return Math.max(-3, Math.min(5, d)); };
+
+      // ===== V3 infrastruttura: popup a scelta multipla =====
+      function pick(title, body, labels) {
+        return new Promise((res) => {
+          const ov = document.createElement('div');
+          ov.className = 'fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4';
+          ov.innerHTML = `<div class="glass-card rounded-2xl p-5 w-full max-w-sm space-y-3"><div class="font-display text-xl text-gold-400">${title}</div><div class="text-sm text-gray-200">${body}</div>${labels.map((l, i) => `<button data-i="${i}" class="${i === 0 ? 'btn-gold' : 'bg-pitch-700 border border-gold-500/40 text-gold-400'} w-full py-3 rounded-xl text-sm font-bold">${l}</button>`).join('')}</div>`;
+          ov.onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) { ov.remove(); res(+b.dataset.i); } };
+          document.body.appendChild(ov);
+        });
+      }
+      // ===== V3: stagioni a turni, dado obbligatorio, Pallone d'Oro, voti, carte, contratti =====
+      const PT = { league: 2, cup: 2, CL: 5, EL: 3, mondiale: 10, cont: 7, pdo: 15, boot: 3, vote: 5 };
+      const NPC_NAMES = ['Luca Ferrante', 'Mateo Duarte', 'Jonas Lindqvist', 'Yusuf Demir', 'Tomás Ribeiro', 'Ibrahim Kanté', 'Kai Weber', 'Rafael Montoya'];
+      const hash = (x) => { let h = 0; for (const c of String(x)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+      const rng = (seed) => () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const extFor = (r) => { const R = rng(hash(currentRoomCode + '#' + r) ^ (r * 2654435761)); R(); R(); return { name: NPC_NAMES[Math.floor(R() * NPC_NAMES.length)], score: Math.round(24 + R() * 32) }; };
+      function contCup(nat) {
+        const n = String(nat);
+        const m = [['Coppa America', ['Argentina', 'Brasile', 'Uruguay', 'Colombia', 'Cile', 'Ecuador']], ["Coppa d'Africa", ['Nigeria', 'Senegal', 'Marocco', 'Egitto', 'Ghana', "Costa d'Avorio"]], ["Coppa d'Asia", ['Giappone', 'Corea del Sud']], ['Gold Cup', ['Stati Uniti', 'Messico']]];
+        for (const [c, l] of m) if (l.some(x => n.includes(x))) return c;
+        return 'Europei';
+      }
+      const intlOf = (r, nat) => (r % 4 === 2 ? 'Mondiale' : r % 4 === 0 ? contCup(nat) : null);
+      const trophyPts = (w) => (w.league ? PT.league : 0) + (w.cup ? PT.cup : 0) + (w.euro === 'Champions League' ? PT.CL : w.euro ? PT.EL : 0) + (w.intl ? (w.intl === 'Mondiale' ? PT.mondiale : PT.cont) : 0);
+      const trophyCount = (w) => !!w.league + !!w.cup + !!w.euro + !!w.intl;
+      const allP = () => Object.values(playersMap);
+      const wonBy = (r, fn) => allP().some(p => p.uid !== currentUser.uid && (p.history || []).some(h => h.round === r && fn(h)));
+      const entryOf = (p, r) => (p.history || []).find(h => h.round === r);
+
+      // Stagione a passi
+      let S = null, busy = false;
+      const stepOf = (me) => {
+        if (S.pos == null) return 'league';
+        if (S.cup == null) return 'cup';
+        if (S.pos <= 7 && S.euro == null) return 'euro';
+        if (intlOf(S.r, me.nationality) && calledUp(me) && S.intl == null) return 'intl';
+        return 'close';
+      };
+      const STEP_LABEL = (me, k) => ({ league: '⚽ Simula il campionato (gol e assist)', cup: '🎲 Tira il dado: Coppa di campionato', euro: `🎲 Tira il dado: ${S.pos <= 4 ? 'Champions League' : 'Europa League'}`, intl: `🎲 Tira il dado: ${intlOf(S.r, me.nationality)}`, close: '✅ Chiudi la stagione' }[k]);
+      async function doStep(me) {
+        const k = stepOf(me), r = S.r;
+        if (k === 'league') {
+          if (!S.focus) { const fi = await pick('🏋️ Allenamento mirato', 'Scegli il focus della stagione.', ['Finalizzazione (+10% gol)', 'Visione (+10% assist)', 'Tecnica (più probabile +1 GEN)', 'Fisico (meno infortuni, +3 morale)']); S.focus = ['fin', 'vis', 'tec', 'fis'][fi]; }
+          const cr = getClubRank(me.league, me.club), bonus = cr <= 5 ? -4 : cr <= 12 ? 0 : 4, adj = Math.floor((76 - me.gen) / 4);
+          let pos = clamp(Math.floor(Math.random() * 14) + 1 + bonus + adj, 1, 20);
+          if (pos === 1 && wonBy(r, h => h.wins?.league && h.league === me.league && h.club !== me.club)) pos = 2;
+          S.pos = pos; S.goals = spinGAValue(me.gen); S.assists = Math.max(0, Math.floor(spinGAValue(me.gen) * 0.65));
+          if (S.focus === 'fin') S.goals = Math.round(S.goals * 1.1); if (S.focus === 'vis') S.assists = Math.round(S.assists * 1.1);
+          if (hasTrait(me, 'sniper')) S.goals = Math.round(S.goals * 1.08); if (hasTrait(me, 'engine')) S.assists = Math.round(S.assists * 1.08);
+          if (S.goals >= 18) await playScene('goal', `${S.goals} gol in campionato!`, me);
+          S.log.push(`Campionato: ${pos}° posto • ${S.goals} gol • ${S.assists} assist`);
+        } else if (k === 'cup') {
+          S.cup = await dice(wonBy(r, h => h.wins?.cup && h.league === me.league && h.club !== me.club));
+          S.log.push(`🎲 ${S.cup.r} — Coppa di campionato: ${S.cup.stage}`);
+        } else if (k === 'euro') {
+          S.euroComp = S.pos <= 4 ? 'Champions League' : 'Europa League';
+          S.euro = await dice(wonBy(r, h => h.wins?.euro === S.euroComp && h.club !== me.club));
+          S.log.push(`🎲 ${S.euro.r} — ${S.euroComp}: ${S.euro.stage}`);
+        } else if (k === 'intl') {
+          S.intlName = intlOf(r, me.nationality);
+          S.intl = await dice(wonBy(r, h => h.wins?.intl === S.intlName && h.nat !== me.nationality));
+          S.log.push(`🎲 ${S.intl.r} — ${S.intlName}: ${S.intl.stage}`);
+        } else await closeSeason(me);
+      }
+      async function closeSeason(me) {
+        const w = { league: S.pos === 1, cup: !!S.cup?.won, euro: S.euro?.won ? S.euroComp : null, intl: S.intl?.won ? S.intlName : null };
+        const ga = S.goals + S.assists, tp = trophyPts(w), tc = trophyCount(w), score = ga + tp;
+        const q = evaluateSeasonQuality({ leaguePos: S.pos, goals: S.goals, assists: S.assists, natCupWon: w.cup, euroCupRoll: w.euro ? 6 : 0, intlCupRoll: w.intl ? 6 : 0 });
+        let delta = spinGenDelta(q, me.age); if (S.focus === 'tec' && q !== 'Negativa' && Math.random() < 0.3) delta += 1; const gen = clamp(me.gen + delta, 50, 99);
+        const dh = (S.pos === 1 ? 12 : S.pos <= 4 ? 8 : S.pos >= 15 ? -8 : 0) + tc * 3 + (ga < 10 ? -5 : ga >= 30 ? 5 : 0) + (me.love === 'Sposato' ? 5 : me.love === 'In coppia' ? 3 : 0) + (coachOf(me).h || 0) + (me.captain ? 3 : 0) + (hasTrait(me, 'leader') ? 2 : 0) + (S.focus === 'fis' ? 3 : 0);
+        const hap = clamp((me.happiness ?? 60) + dh, 0, 100), nextAge = me.age + 1;
+        const entry = { ts: Date.now(), round: S.r, age: me.age, club: me.club, league: me.league, nat: me.nationality, leaguePos: S.pos, goals: S.goals, assists: S.assists, genDelta: delta, genAfter: gen, trophiesWon: tc, points: ga + tp, score, wins: w };
+        const inj = nextAge < 35 && Math.random() < (hap < 30 ? 0.12 : 0.05) * (S.focus === 'fis' ? 0.4 : 1);
+        const called = gen >= 75 ? Math.random() < 0.9 : (ga >= 25 && Math.random() < 0.5);
+        const lastClubs = [...(me.history || []).slice(-2).map(x => x.club), me.club], captain = nextAge >= 26 && lastClubs.length === 3 && lastClubs.every(c => c === me.club) && hap >= 55;
+        await updateDoc(PDOC(currentUser.uid), { called, captain, injured: inj, age: nextAge, gen, peakGen: Math.max(me.peakGen || me.gen, gen), totalGA: (me.totalGA || 0) + ga, totalPoints: (me.totalPoints || 0) + ga + tp, trophies: (me.trophies || 0) + tc, status: nextAge >= 36 ? 'Ritirato' : 'In gioco', happiness: hap, contractLeft: (me.contractLeft ?? 3) - 1, history: [...(me.history || []), entry] });
+        addRoomLog(`${me.playerName} chiude la stagione ${S.r}: ${ga} G/A, ${tc} trofei, GEN ${gen}`, '📊');
+        const txt = `${S.pos}° in campionato • ${S.goals} gol, ${S.assists} assist • ${tc} trofei (+${tp} pt) • GEN ${delta >= 0 ? '+' : ''}${delta} • Felicità ${dh >= 0 ? '+' : ''}${dh}${inj ? ' • 🤕 Grave infortunio: salterai la prossima stagione' : ''}`;
+        const hl = w.intl === 'Mondiale' ? 'È CAMPIONE DEL MONDO!' : w.euro === 'Champions League' ? "È L'ANNO D'ORO: ALZA LA CHAMPIONS!" : (w.league && w.cup) ? 'DOPPIETTA STORICA: CAMPIONATO E COPPA!' : w.league ? 'SCUDETTO! FESTA PER I TIFOSI' : score >= 45 ? 'STAGIONE DA URLO: IL PUBBLICO IMPAZZISCE' : score < 10 ? 'FLOP TOTALE, FISCHI ALLO STADIO' : S.pos >= 15 ? 'ANNATA NERA: SI RISCHIA IL DISASTRO' : 'STAGIONE SOLIDA, IL FUTURO È ROSEO';
+        const paper = `<div style="background:#efe7d2;color:#1a1a1a;border-radius:8px;padding:10px;font-family:Georgia,serif"><div style="text-align:center;font-weight:800;letter-spacing:2px;border-bottom:2px solid #111;font-size:11px">LA GAZZETTA DEL TAVOLO • STAGIONE ${S.r}</div><div style="font-weight:900;font-size:21px;line-height:1.1;margin:8px 0;text-transform:uppercase">${hl}</div><div style="font-size:12px">${txt}</div></div>`;
+        if (tc > 0) { confetti(); sfx('cheer'); } else sfx('whistle');
+        S = null; await pick('📰 Fine stagione', paper, ['Ok']);
+      }
+
+      // Fasi dopo la stagione
+      function phaseOf(me) {
+        const done = (me.history || []).length, ps = allP();
+        if (me.status === 'Ritirato') return { k: 'retired', done };
+        if (done === 0) return !offlineMode && ps.some(p => !p.created) ? { k: 'wait', msg: 'In attesa che tutti creino il giocatore…' } : { k: 'play', done };
+        const pending = ps.filter(p => p.uid !== me.uid && p.status !== 'Ritirato' && (p.history || []).length < done);
+        if (pending.length) return { k: 'wait', done, msg: `In attesa di: ${pending.map(p => p.playerName || p.ownerName).join(', ')}` };
+        const P = ps.filter(p => entryOf(p, done)), voters = P.filter(p => p.status !== 'Ritirato');
+        const needVote = !offlineMode && P.length >= 3;
+        if (needVote && !me.votes?.[done]) return { k: 'vote', done, P };
+        if (needVote && voters.some(v => !v.votes?.[done])) return { k: 'wait', done, msg: 'In attesa degli altri voti…' };
+        if ((me.cardRound || 0) < done) return { k: 'card', done };
+        return { k: 'play', done };
+      }
+      function pdoResult(P, r) {
+        const ext = extFor(r), ranked = P.map(p => ({ p, score: entryOf(p, r).score || 0 })).sort((a, b) => b.score - a.score || b.p.gen - a.p.gen);
+        return { ext, ranked, winner: ranked[0] && ranked[0].score > ext.score ? ranked[0].p : null };
+      }
+      const applied = new Set();
+      // Carte evento (con scelte e rischio)
+      const CARDS2 = [
+        { k: '📰', t: 'Prima pagina', d: 'I giornali ti dedicano un titolone.', o: [{ l: 'Goditi la fama', h: 12 }] },
+        { k: '📰', t: 'Polemica social', d: 'Un tuo post fa discutere.', o: [{ l: 'Chiedi scusa', h: -5 }, { l: 'Rilancia (rischio)', p: .5, win: { h: 10 }, lose: { h: -12, pts: -1 } }] },
+        { k: '💘', t: 'Colpo di fulmine', d: 'Conosci qualcuno a una cena.', need: m => (m.love || 'Single') === 'Single', o: [{ l: 'Fatti avanti (rischio)', p: .7, win: { h: 15, love: 'In coppia' }, lose: { h: -5 } }, { l: 'Resta concentrato', gen: 1, h: -2 }] },
+        { k: '💔', t: 'Crisi di coppia', d: 'Le trasferte pesano sulla relazione.', need: m => m.love === 'In coppia' || m.love === 'Sposato', o: [{ l: 'Parlatene (rischio)', p: .6, win: { h: 6 }, lose: { h: -12, love: 'Single' } }, { l: 'Lasciatevi', h: -10, love: 'Single' }] },
+        { k: '💍', t: 'La proposta', d: 'Pensi al grande passo.', need: m => m.love === 'In coppia', o: [{ l: 'Chiedi la mano (rischio)', p: .75, win: { h: 20, love: 'Sposato' }, lose: { h: -12 } }, { l: 'Aspetta', h: -2 }] },
+        { k: '👶', t: 'Un figlio in arrivo', d: 'La famiglia cresce.', need: m => m.love === 'Sposato', o: [{ l: 'Che gioia!', h: 15 }] },
+        { k: '🤝', t: 'Incontro con i tifosi', d: 'Ti invitano a un evento pubblico.', o: [{ l: 'Vai (rischio)', p: .65, win: { h: 12 }, lose: { h: -8 } }, { l: 'Salta', h: -3 }] },
+        { k: '🍀', t: 'Bonus sponsor', d: 'Nuovo contratto pubblicitario.', o: [{ l: 'Firma', pts: 2, h: 5 }] },
+        { k: '🤕', t: 'Piccolo infortunio', d: 'Ti fermi in allenamento.', o: [{ l: 'Riposa', h: -3 }, { l: 'Stringi i denti (rischio)', p: .5, win: { pts: 2 }, lose: { gen: -1, h: -6 } }] },
+        { k: '🧑‍🏫', t: 'Mister dedicato', d: 'Un allenatore ti segue di persona.', o: [{ l: 'Accetta', gen: 1, h: 3 }] },
+        { k: '💸', t: 'Spese pazze', d: 'Ti scappa una supercar.', o: [{ l: 'Compra', h: 10, pts: -1 }, { l: 'Rinuncia', h: -4, pts: 1 }] },
+        { k: '🐶', t: 'Nuovo cucciolo', d: 'Adotti un cane.', o: [{ l: 'Evviva', h: 10 }] },
+        { k: '🌧️', t: 'Settimana no', d: 'Niente va come deve.', o: [{ l: 'Pazienza', h: -8 }] },
+        { k: '🎤', t: 'Intervista scomoda', d: 'Un giornalista ti provoca.', o: [{ l: 'Rispondi (rischio)', p: .5, win: { h: 10 }, lose: { h: -10 } }, { l: 'Niente commenti', h: -1 }] }
+      ];
+      async function drawCard(me) {
+        const pool = CARDS2.filter(c => !c.need || c.need(me)), c = Math.random() < 0.04 ? RARE[rnd(RARE.length)] : pool[rnd(pool.length)];
+        if (c.t === 'Conferenza stampa' || c.t === 'Scandalo paparazzi') await playScene('press', c.t, me);
+        const i = await pick(`${c.k} ${c.t}`, c.d, c.o.map(o => o.l));
+        const o = c.o[i]; let e = o, note = '';
+        if (o.p != null) { const ok = Math.random() < o.p; e = ok ? o.win : o.lose; note = ok ? ' — Ti va bene! 🎉' : ' — Va male… 😬'; }
+        const gen = clamp(me.gen + (e.gen || 0), 50, 99);
+        await updateDoc(PDOC(currentUser.uid), { happiness: clamp((me.happiness ?? 60) + (e.h || 0), 0, 100), gen, peakGen: Math.max(me.peakGen || me.gen, gen), totalPoints: Math.max(0, (me.totalPoints || 0) + (e.pts || 0)), love: e.love || me.love || 'Single', ...(e.flag ? { [e.flag]: true } : {}), cardRound: (me.history || []).length });
+        addRoomLog(`${me.playerName} pesca "${c.t}": ${o.l}${note}`, c.k);
+        await pick(`${c.k} ${c.t}`, `${o.l}${note}<br>Morale ${e.h >= 0 ? '+' : ''}${e.h || 0}${e.gen ? ` • GEN ${e.gen > 0 ? '+' : ''}${e.gen}` : ''}${e.pts ? ` • punti ${e.pts > 0 ? '+' : ''}${e.pts}` : ''}`, ['Ok']);
+      }
+      async function contractFlow(f) {
+        const ren = () => updateDoc(PDOC(currentUser.uid), { contractLeft: 2 + rnd(3) });
+        const c = await pick('📝 Contratto scaduto', `Il contratto con ${f.club} è finito.`, ['Rinnova', 'Vedi le offerte']);
+        if (c === 0) { await ren(); addRoomLog(`${f.playerName} rinnova con ${f.club}`, '📝'); return; }
+        const offers = [];
+        while (offers.length < 3) { const lg = spinLeagueWeighted(), cl = spinRandomClubInLeague(lg, f.gen >= 80); if (cl.name !== f.club && !offers.some(o => o.name === cl.name)) offers.push({ name: cl.name, lg, rank: getClubRank(lg, cl.name) }); }
+        const i = await pick('✍️ Offerte ricevute', 'Scegli la tua prossima squadra.', [...offers.map(o => `${o.name} — ${o.lg} (${o.rank}ª)`), `Resta a ${f.club}`]);
+        if (i === 3) { await ren(); return; }
+        const o = offers[i];
+        await updateDoc(PDOC(currentUser.uid), { club: o.name, league: o.lg, contractLeft: 2 + rnd(3), happiness: clamp((f.happiness ?? 60) - 1, 0, 100) });
+        addRoomLog(`${f.playerName} firma per ${o.name} (${o.lg})`, '✍️');
+      }
+
+      // Pannello di gioco
+      let keepAsked = false;
+      function sumRow(p, r) { const h = entryOf(p, r); return `${crest(p.club, 14)} ${h.skipped ? '🤕 ai box' : h.leaguePos + '°'} • ${h.goals}G ${h.assists}A • 🏆${h.trophiesWon} • <b>${h.score} pt</b>`; }
+      function renderGame() {
+        const me = playersMap[currentUser?.uid], box = $('game-box'); if (!me || !box) return;
+        if (!me.created) { box.innerHTML = '<div class="text-sm text-gray-300">Crea prima il tuo calciatore qui sopra.</div>'; return; }
+        const ph = phaseOf(me); let issued = resolveAwards(me); if (!issued) issued = processRival(me); if (!issued) issued = processWeekly(me); if (!issued) checkObjectives(me);
+        const r = (me.history || []).length + 1, head = `<div class="flex items-center gap-2 text-sm text-white">${crest(me.club, 20)}<b>Stagione ${r}</b> • ${me.age} anni • GEN ${me.gen}</div>`;
+        let h = head;
+        if (ph.k === 'play' && me.injured) { h += '<div class="text-sm text-white bg-pitch-950/80 rounded-xl p-4">🤕 Sei infortunato: questa stagione resti ai box.</div><button data-act="rest" class="btn-gold w-full py-4 rounded-xl text-sm uppercase">Salta la stagione</button>' + (ph.done ? ballonHtml(ph.done) : ''); }
+        else if (ph.k === 'play') {
+          if (!S || S.r !== r) S = { r, pos: null, cup: null, euro: null, intl: null, log: [] };
+          const it = intlOf(r, me.nationality), k = stepOf(me);
+          h += `<div class="text-[11px] text-gray-400">${it ? (calledUp(me) ? 'Quest\'anno c\'è: ' + it : it + ': non sei stato convocato') : 'Nessun torneo internazionale quest\'anno'}</div>` + (S.log.length ? `<div class="space-y-1 text-xs text-gray-200">${S.log.map(l => `<div class="bg-pitch-950/80 rounded-lg px-3 py-1.5">${l}</div>`).join('')}</div>` : '') + `<button data-act="step" class="btn-gold w-full py-4 rounded-xl text-sm uppercase">${STEP_LABEL(me, k)}</button>`;
+          if (ph.done) h += ballonHtml(ph.done);
+        } else if (ph.k === 'wait') h += `<div class="text-sm text-gray-300 bg-pitch-950/80 rounded-xl p-4">⏳ ${ph.msg}</div>` + (ph.done ? ballonHtml(ph.done) : '');
+        else if (ph.k === 'vote') h += `<div class="text-sm text-white font-bold">🗳️ Vota la miglior stagione (non puoi votare te stesso)</div>` + ph.P.filter(p => p.uid !== me.uid).map(p => `<div class="flex items-center gap-2 bg-pitch-950/90 border border-pitch-700 rounded-xl p-3"><div class="flex-1 min-w-0 text-xs text-gray-200"><div class="text-white font-bold truncate">${p.playerName}</div>${sumRow(p, ph.done)}</div><button data-act="vote" data-uid="${p.uid}" class="btn-gold px-3 py-2 rounded-xl text-xs uppercase">Vota</button></div>`).join('');
+        else if (ph.k === 'card') h += ballonHtml(ph.done) + `<button data-act="card" class="btn-gold w-full py-4 rounded-xl text-sm uppercase">🃏 Pesca la carta evento</button>`;
+        else if (ph.k === 'retired') h += destinyHtml(me) + `<div class="text-sm text-white">🏁 Carriera conclusa a 36 anni: ${me.totalPoints || 0} punti, ${me.trophies || 0} trofei.</div>` + ballonHtml(ph.done) + (offlineMode ? '<div class="grid grid-cols-2 gap-2"><button data-act="keep" class="btn-gold py-3 rounded-xl text-xs uppercase">Tieni nei record</button><button data-act="drop" class="py-3 rounded-xl bg-pitch-700 border border-gold-500/40 text-gold-400 text-xs font-bold">Elimina</button></div>' : '');
+        box.innerHTML = h; renderObjectives(me); renderStats(me);
+      }
+      $('game-box').onclick = async (e) => {
+        const b = e.target.closest('[data-act]'), me = playersMap[currentUser?.uid]; if (!b || !me || busy) return;
+        busy = true;
+        try {
+          const a = b.dataset.act;
+          if (a === 'step') await doStep(me);
+          else if (a === 'rest') await restSeason(me);
+          else if (a === 'vote') await updateDoc(PDOC(currentUser.uid), { votes: { ...(me.votes || {}), [(me.history || []).length]: b.dataset.uid } });
+          else if (a === 'card') { await drawCard(me); const f = await fresh(); if (f.contractLeft <= 0 && f.age < 36) await contractFlow(f); else await agentOffer(f); }
+          else if (a === 'keep') showToast('Carriera tenuta nei record!', 'gold');
+          else if (a === 'drop') { localDb.purge([`rooms/${currentRoomCode}`, `room_${currentRoomCode}_`]); leaveRoom(); renderSlots(); }
+        } finally { busy = false; renderGame(); }
+      };
+
+      // ===== V5: premi extra, obiettivi, infortuni, chat, password =====
+      PT.young = 3;
+      const bootRival = (r) => { const R = rng(hash(currentRoomCode + 'B' + r)); R(); return 20 + Math.floor(R() * 18); };
+      const youngRival = (r) => { const R = rng(hash(currentRoomCode + 'Y' + r)); R(); return Math.round(18 + R() * 22); };
+      function bootWinner(P, r) {
+        const c = P.map(p => ({ p, e: entryOf(p, r) })).filter(x => !x.e.skipped).sort((a, b) => b.e.goals - a.e.goals || b.e.score - a.e.score)[0];
+        return c && c.e.goals > bootRival(r) ? c.p : null;
+      }
+      function youngWinner(P, r) {
+        const c = P.map(p => ({ p, e: entryOf(p, r) })).filter(x => !x.e.skipped && x.e.age <= 21).sort((a, b) => b.e.score - a.e.score)[0];
+        return c && c.e.score > youngRival(r) ? c.p : null;
+      }
+      function resolveAwards(me) {
+        const r = (me.history || []).length, key = currentRoomCode + ':' + r;
+        if (!r || applied.has(key)) return false;
+        const ps = allP(); if (ps.some(p => p.uid !== me.uid && p.status !== 'Ritirato' && (p.history || []).length < r)) return false;
+        const P = ps.filter(p => entryOf(p, r)); if (!offlineMode && P.length >= 3 && P.some(p => p.status !== 'Ritirato' && !p.votes?.[r])) return false;
+        let add = 0, tr = 0, upd = {}; const notes = [];
+        if ((me.pdoRound || 0) < r && pdoResult(P, r).winner?.uid === me.uid) { add += PT.pdo; tr++; upd.pdoRound = r; upd.pdoWins = (me.pdoWins || 0) + 1; notes.push("Pallone d'Oro"); }
+        if ((me.bootRound || 0) < r && bootWinner(P, r)?.uid === me.uid) { add += PT.boot; upd.bootRound = r; upd.bootWins = (me.bootWins || 0) + 1; notes.push("Scarpa d'oro"); }
+        if ((me.youngRound || 0) < r && youngWinner(P, r)?.uid === me.uid) { add += PT.young; upd.youngRound = r; upd.youngWins = (me.youngWins || 0) + 1; notes.push('Miglior giovane'); }
+        if (!offlineMode && P.length >= 3 && (me.voteRound || 0) < r) {
+          const cnt = {}; P.filter(p => p.status !== 'Ritirato').forEach(v => { const t = v.votes?.[r]; if (t) cnt[t] = (cnt[t] || 0) + 1; });
+          P.forEach(p => { if (p.foundation && cnt[p.uid]) cnt[p.uid] += 0.5; });
+          const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || (entryOf(playersMap[b], r)?.score || 0) - (entryOf(playersMap[a], r)?.score || 0))[0];
+          if (top === me.uid) { add += PT.vote; upd.voteRound = r; notes.push('Miglior stagione (voto)'); }
+        }
+        applied.add(key);
+        if (!notes.length) return false;
+        if (notes.includes("Pallone d'Oro")) { confetti(); playScene('ballon', "Pallone d'Oro!", me); }
+        updateDoc(PDOC(currentUser.uid), { ...upd, totalPoints: (me.totalPoints || 0) + add, trophies: (me.trophies || 0) + tr });
+        addRoomLog(`${me.playerName} vince: ${notes.join(', ')} (stagione ${r})`, '🏅'); showToast(`🏅 ${notes.join(' + ')}! +${add} pt`, 'gold');
+        return true;
+      }
+      const roundComplete = (r) => !allP().some(p => p.status !== 'Ritirato' && (p.history || []).length < r);
+      function ballonHtml(done) {
+        const P = allP().filter(p => entryOf(p, done)), res = pdoResult(P, done), full = roundComplete(done);
+        const rows = P.map(p => { const h = entryOf(p, done); return `<div class="flex items-center gap-2"><span class="flex-1 truncate text-gray-200">${crest(p.club, 12)} ${p.playerName}</span><span>${h.skipped ? '🤕' : h.leaguePos + '°'}</span><span class="text-gray-400">${h.goals}G ${h.assists}A</span><span>🏆${h.trophiesWon}</span><b class="text-gold-400 w-8 text-right">${h.score}</b></div>`; }).join('');
+        const bw = full ? bootWinner(P, done) : null, yw = full ? youngWinner(P, done) : null;
+        return `<div class="bg-pitch-950/90 border border-gold-500/30 rounded-xl p-3 text-xs space-y-1.5"><div class="font-display text-gold-400 uppercase">Riepilogo stagione ${done}</div>${rows}<div class="text-gray-500">Rivale Pallone d'Oro: ${res.ext.name} (${res.ext.score} pt)</div>${full ? `<div class="text-white font-bold">🏆 Pallone d'Oro: ${res.winner ? res.winner.playerName : res.ext.name}<br>👟 Scarpa d'oro: ${bw ? bw.playerName : 'rivale (' + bootRival(done) + ' gol)'}<br>🌱 Miglior giovane: ${yw ? yw.playerName : 'rivale'}</div>` : '<div class="text-gray-500">I verdetti arrivano quando tutti hanno finito…</div>'}</div>`;
+      }
+      async function restSeason(me) {
+        const r = (me.history || []).length + 1, gen = clamp(me.gen - 1, 50, 99), nextAge = me.age + 1;
+        const entry = { round: r, age: me.age, club: me.club, league: me.league, nat: me.nationality, leaguePos: null, goals: 0, assists: 0, genDelta: -1, genAfter: gen, trophiesWon: 0, points: 0, score: 0, wins: {}, skipped: true };
+        await updateDoc(PDOC(currentUser.uid), { age: nextAge, gen, status: nextAge >= 36 ? 'Ritirato' : 'In gioco', happiness: clamp((me.happiness ?? 60) - 5, 0, 100), contractLeft: (me.contractLeft ?? 3) - 1, injured: false, history: [...(me.history || []), entry] });
+        addRoomLog(`${me.playerName} salta la stagione ${r} per infortunio`, '🤕');
+      }
+
+      // Obiettivi con punti in base alla difficoltà
+      const wn = (h, k) => h.filter(x => x.wins && x.wins[k]).length;
+      const OBJS = [
+        { id: 'g20', t: 'Segna 20 gol in una stagione', d: 'Facile', p: 2, f: (m, h) => h.some(x => x.goals >= 20) },
+        { id: 'lg1', t: 'Vinci un campionato', d: 'Facile', p: 2, f: (m, h) => wn(h, 'league') >= 1 },
+        { id: 'cup1', t: 'Vinci una coppa di campionato', d: 'Facile', p: 2, f: (m, h) => wn(h, 'cup') >= 1 },
+        { id: 'wed', t: 'Sposati', d: 'Facile', p: 2, f: m => m.love === 'Sposato' },
+        { id: 'ga40', t: '40 tra gol e assist in una stagione', d: 'Media', p: 4, f: (m, h) => h.some(x => x.goals + x.assists >= 40) },
+        { id: 'goal100', t: '100 gol in carriera', d: 'Media', p: 5, f: (m, h) => h.reduce((a, x) => a + x.goals, 0) >= 100 },
+        { id: 'hap100', t: 'Felicità al massimo (100)', d: 'Media', p: 3, f: m => (m.happiness ?? 60) >= 100 },
+        { id: 'young1', t: 'Vinci il Miglior giovane', d: 'Media', p: 3, f: m => (m.youngWins || 0) >= 1 },
+        { id: 'end', t: 'Arriva a fine carriera (36 anni)', d: 'Media', p: 4, f: m => m.status === 'Ritirato' },
+        { id: 'gen90', t: 'Raggiungi GEN 90', d: 'Difficile', p: 6, f: m => (m.peakGen || m.gen) >= 90 },
+        { id: 'lg3', t: 'Vinci 3 campionati', d: 'Difficile', p: 6, f: (m, h) => wn(h, 'league') >= 3 },
+        { id: 'eu1', t: 'Vinci una coppa europea', d: 'Difficile', p: 6, f: (m, h) => wn(h, 'euro') >= 1 },
+        { id: 'boot1', t: "Vinci la Scarpa d'oro", d: 'Difficile', p: 5, f: m => (m.bootWins || 0) >= 1 },
+        { id: 'cl1', t: 'Vinci la Champions League', d: 'Molto difficile', p: 8, f: (m, h) => h.some(x => x.wins && x.wins.euro === 'Champions League') },
+        { id: 'wc1', t: 'Vinci il Mondiale', d: 'Molto difficile', p: 10, f: (m, h) => h.some(x => x.wins && x.wins.intl === 'Mondiale') },
+        { id: 'pdo1', t: "Vinci il Pallone d'Oro", d: 'Epico', p: 12, f: m => (m.pdoWins || 0) >= 1 }
+      ];
+      const objApplied = new Set();
+      function checkObjectives(me) {
+        const done = me.objDone || {}, h = (me.history || []).filter(x => !x.skipped);
+        const nw = OBJS.filter(o => !done[o.id] && !objApplied.has(currentRoomCode + ':' + o.id) && o.f(me, h)); if (!nw.length) return;
+        nw.forEach(o => objApplied.add(currentRoomCode + ':' + o.id));
+        const add = nw.reduce((a, o) => a + o.p, 0), nd = { ...done }; nw.forEach(o => { nd[o.id] = true; });
+        updateDoc(PDOC(currentUser.uid), { objDone: nd, totalPoints: (me.totalPoints || 0) + add });
+        addRoomLog(`${me.playerName} completa: ${nw.map(o => o.t).join(', ')} (+${add})`, '🎯'); showToast(`🎯 Obiettivo! +${add} pt`, 'gold');
+      }
+      function renderObjectives(me) {
+        const done = me.objDone || {};
+        $('obj-box').innerHTML = OBJS.map(o => `<div class="flex items-center gap-2 bg-pitch-950/80 rounded-xl px-3 py-2 text-xs ${done[o.id] ? 'opacity-60' : ''}"><span>${done[o.id] ? '✅' : '🎯'}</span><span class="flex-1 text-white">${o.t}<br><span class="text-gray-500">${o.d}</span></span><b class="text-gold-400">+${o.p}</b></div>`).join('');
+      }
+
+      // Chat e reazioni
+      const esc = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      let chatUnsub = null;
+      $('tab-chat').innerHTML = `<div id="chat-list" class="space-y-1.5 text-xs max-h-56 overflow-y-auto"></div><div class="flex gap-1.5">${['👏', '🔥', '😂', '😮', '😢'].map(e => `<button data-react="${e}" class="px-3 py-1.5 rounded-xl bg-pitch-700 text-base">${e}</button>`).join('')}</div><div class="flex gap-2"><input id="chat-in" maxlength="140" placeholder="Scrivi un messaggio" class="flex-1 bg-pitch-950/80 border border-pitch-600 rounded-xl px-3 py-2 text-sm text-white outline-none"><button id="chat-send" class="btn-gold px-4 rounded-xl text-xs uppercase">Invia</button></div>`;
+      const sendChat = (t) => { t = String(t).replace(/[<>&"'`]/g, '').trim().slice(0, 140); if (!t || offlineMode || !currentRoomCode) return; _dbCap.collection(`room_${currentRoomCode}_chat`).add({ name: currentUserName, text: t, ts: Date.now() }); };
+      $('chat-send').onclick = () => { sendChat($('chat-in').value); $('chat-in').value = ''; };
+      $('tab-chat').addEventListener('click', (e) => { const b = e.target.closest('[data-react]'); if (b) sendChat(b.dataset.react); });
+      $('btn-leave-room').addEventListener('click', () => { if (chatUnsub) { try { chatUnsub(); } catch (e) {} chatUnsub = null; } });
+      const _eru2 = enterRoomUI; enterRoomUI = function (c) {
+        _eru2(c); if (chatUnsub) { try { chatUnsub(); } catch (e) {} chatUnsub = null; }
+        $('tab-chat').closest('details').style.display = offlineMode ? 'none' : '';
+        if (!offlineMode) chatUnsub = _dbCap.collection(`room_${c}_chat`).onSnapshot((q) => {
+          const m = q.docs.map(d => d.data()).sort((a, b) => (a.ts || 0) - (b.ts || 0)).slice(-40), l = $('chat-list');
+          l.innerHTML = m.map(x => `<div><b class="text-gold-400">${esc(x.name)}</b> ${esc(x.text)}</div>`).join(''); l.scrollTop = l.scrollHeight;
+        }, () => {});
+      };
+
+      // ===== V6: statistiche, rivale, allenatore, nazionale, sfide, condivisione =====
+      const NPC2 = ['Matteo Ricci', 'Diego Salazar', 'Henrik Dahl', 'Omar Haddad', 'Pavel Novak', 'Ruben Costa', 'Ivan Petrov', 'Leo Marchetti'];
+      const COACHES = [{ n: 'Il Motivatore', d: '+4 morale a stagione', h: 4 }, { n: 'Il Disciplinato', d: 'più probabilità di +1 GEN', gen: 1 }, { n: 'Lo Stratega', d: '+8% gol e assist', ga: 1.08 }, { n: 'Il Severo', d: '-3 morale, ma più GEN', h: -3, gen: 1 }];
+      const coachOf = (m) => COACHES[hash(m.uid + ':' + m.club) % COACHES.length];
+      function coachGA() { const m = playersMap[currentUser?.uid]; return m && m.created ? (coachOf(m).ga || 1) : 1; }
+      const calledUp = (m) => m.called ?? m.gen >= 75;
+      const isLegend = (h) => !h.skipped && (h.score >= 60 || (h.wins && h.wins.league && h.wins.cup && h.wins.euro));
+
+      // Rivale fisso della carriera
+      const rivalOf = (m) => NPC2[hash(m.uid + 'rival') % NPC2.length];
+      const rivalScore = (m, r) => { const R = rng(hash(m.uid + '#R' + r)); R(); return Math.round(18 + R() * 34); };
+      const rivalApplied = new Set();
+      function processRival(me) {
+        const r = (me.history || []).length, key = currentRoomCode + ':' + me.uid + ':' + r;
+        if (!r || (me.rivalRound || 0) >= r || rivalApplied.has(key)) return false;
+        rivalApplied.add(key);
+        const e = entryOf(me, r), win = !e.skipped && e.score > rivalScore(me, r);
+        updateDoc(PDOC(currentUser.uid), { rivalRound: r, rivalWins: (me.rivalWins || 0) + (win ? 1 : 0), rivalLosses: (me.rivalLosses || 0) + (win ? 0 : 1), totalPoints: (me.totalPoints || 0) + (win ? 1 : 0) });
+        addRoomLog(`${me.playerName} ${win ? 'batte' : 'perde contro'} il rivale ${rivalOf(me)} (stagione ${r})`, '⚔️');
+        if (win) showToast(`⚔️ Hai battuto ${rivalOf(me)}! +1 pt`, 'gold');
+        return true;
+      }
+
+      // Offerte dell'agente a metà contratto
+      async function agentOffer(f) {
+        if (f.contractLeft <= 0 || f.age >= 35 || f.gen < 70 || Math.random() > 0.35) return;
+        const lg = spinLeagueWeighted(), cl = spinRandomClubInLeague(lg, f.gen >= 80); if (cl.name === f.club) return;
+        const i = await pick('📞 Il tuo agente chiama', `${cl.name} (${lg}, ${getClubRank(lg, cl.name)}ª) ti vuole subito.`, ['Resta dove sei', `Accetta: ${cl.name}`]);
+        if (i === 1) { await updateDoc(PDOC(currentUser.uid), { club: cl.name, league: lg, contractLeft: 2 + rnd(3), happiness: clamp((f.happiness ?? 60) + 3, 0, 100) }); addRoomLog(`${f.playerName} passa a ${cl.name} (${lg}) a metà contratto`, '✍️'); }
+      }
+
+      // Sfida settimanale uguale per tutti
+      const WK = 7 * 86400000, weekId = () => Math.floor(Date.now() / WK);
+      const WEEKLY = [
+        { t: 'Segna almeno 18 gol in una stagione', f: e => e.goals >= 18 }, { t: 'Vinci almeno 2 trofei in una stagione', f: e => e.trophiesWon >= 2 },
+        { t: 'Totalizza 35 tra gol e assist', f: e => e.goals + e.assists >= 35 }, { t: 'Chiudi il campionato nei primi 3', f: e => e.leaguePos <= 3 },
+        { t: 'Fai almeno 45 punti stagione', f: e => e.score >= 45 }, { t: 'Fai almeno 12 assist in una stagione', f: e => e.assists >= 12 }
+      ];
+      const weeklyCh = () => WEEKLY[weekId() % WEEKLY.length];
+      let weeklyList = [], weeklyUnsub = null; const weeklyApplied = new Set();
+      function processWeekly(me) {
+        const wid = weekId(), key = currentRoomCode + ':' + wid;
+        if ((me.weeklyDone || {})[wid] || weeklyApplied.has(key)) return false;
+        if (!(me.history || []).some(e => !e.skipped && e.ts && Math.floor(e.ts / WK) === wid && weeklyCh().f(e))) return false;
+        weeklyApplied.add(key);
+        updateDoc(PDOC(currentUser.uid), { weeklyDone: { ...(me.weeklyDone || {}), [wid]: true }, totalPoints: (me.totalPoints || 0) + 3 });
+        if (!offlineMode && ONLINE.cap && account) ONLINE.cap.doc(`weekly/${wid}_${account.uid}`).set({ name: account.name, wid, ts: Date.now() });
+        addRoomLog(`${me.playerName} completa la sfida settimanale (+3)`, '📅'); showToast('📅 Sfida settimanale! +3 pt', 'gold');
+        return true;
+      }
+      function weeklyHtml(me) {
+        const done = (me.weeklyDone || {})[weekId()];
+        return `<div class="bg-pitch-950/90 border border-gold-500/30 rounded-xl p-3 text-xs space-y-1"><div class="font-display text-gold-400 uppercase">📅 Sfida della settimana ${done ? '✅' : ''}</div><div class="text-white">${weeklyCh().t} <b class="text-gold-400">+3</b></div><div class="text-gray-500">${offlineMode ? 'Online ci sono anche i completamenti degli altri.' : 'Completata da: ' + (weeklyList.map(x => esc(x.name)).join(', ') || 'nessuno ancora')}</div></div>`;
+      }
+      const _lok = loginOk; loginOk = function (a, k) {
+        _lok(a, k); if (weeklyUnsub) { try { weeklyUnsub(); } catch (e) {} }
+        weeklyUnsub = ONLINE.cap.collection('weekly').onSnapshot((q) => { weeklyList = q.docs.map(d => d.data()).filter(x => x.wid === weekId()).sort((x, y) => x.ts - y.ts); }, () => {});
+      };
+      const _ro = renderObjectives; renderObjectives = function (me) { _ro(me); $('obj-box').insertAdjacentHTML('afterbegin', weeklyHtml(me)); };
+
+      // Obiettivi, carte famiglia e amici
+      OBJS.push({ id: 'cap', t: 'Diventa capitano', d: 'Media', p: 3, f: m => !!m.captain }, { id: 'rival5', t: 'Batti il tuo rivale 5 volte', d: 'Media', p: 4, f: m => (m.rivalWins || 0) >= 5 }, { id: 'legend1', t: 'Vivi una stagione leggendaria', d: 'Difficile', p: 8, f: (m, h) => h.some(isLegend) });
+      CARDS2.push(
+        { k: '🧑‍🤝‍🧑', t: 'Amico in difficoltà', d: "Un amico d'infanzia ha bisogno di te.", o: [{ l: 'Aiutalo (rischio)', p: .7, win: { h: 12 }, lose: { h: -6, pts: -1 } }, { l: 'Rifiuta', h: -6 }] },
+        { k: '🏠', t: 'Trasloco difficile', d: 'La nuova città non è semplice.', o: [{ l: 'Resisti', h: -5 }, { l: 'Chiedi aiuto alla famiglia', h: 4, pts: -1 }] },
+        { k: '🍝', t: 'Cena di famiglia', d: 'Domenica a casa dei tuoi.', o: [{ l: 'Ci vai', h: 8 }] },
+        { k: '✈️', t: 'Viaggio con gli amici', d: 'Una vacanza tra amici.', o: [{ l: 'Parti', h: 10 }, { l: 'Resti ad allenarti', gen: 1, h: -3 }] },
+        { k: '👨‍👩‍👦', t: 'Genitori in tribuna', d: 'I tuoi vengono a vederti.', o: [{ l: 'Che emozione', h: 9 }] },
+        { k: '🎓', t: 'Studi a distanza', d: 'Riprendi gli studi.', o: [{ l: 'Iscriviti (rischio)', p: .6, win: { h: 8 }, lose: { h: -4 } }, { l: 'No', h: -1 }] }
+      );
+
+      // Statistiche, grafici, stagioni leggendarie, condivisione
+      const chartLine = (v, c) => { if (v.length < 2) return '<div class="text-gray-500 text-xs">Servono almeno 2 stagioni.</div>'; const w = 280, h = 70, mn = Math.min(...v) - 1, mx = Math.max(...v) + 1, pts = v.map((x, i) => [5 + i / (v.length - 1) * (w - 10), h - 5 - (x - mn) / (mx - mn) * (h - 10)]); return `<svg viewBox="0 0 ${w} ${h}" class="w-full"><polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="2.5"/>${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2.5" fill="${c}"/>`).join('')}</svg>`; };
+      const chartBars = (v, c) => { if (!v.length) return ''; const w = 280, h = 60, mx = Math.max(1, ...v), bw = (w - 10) / v.length; return `<svg viewBox="0 0 ${w} ${h}" class="w-full">${v.map((x, i) => `<rect x="${5 + i * bw + 1}" y="${h - 4 - x / mx * (h - 10)}" width="${Math.max(2, bw - 2)}" height="${x / mx * (h - 10)}" fill="${c}" rx="2"/>`).join('')}</svg>`; };
+      const jersey = (age) => `<svg viewBox="0 0 40 40" width="38" height="38"><path d="M8 6l8-3q4 3 8 0l8 3 5 8-6 3v19H9V17l-6-3z" fill="#f5c542" stroke="#b8860b" stroke-width="1.5"/><text x="20" y="28" text-anchor="middle" font-size="11" font-weight="800" fill="#7a5b00">${age}</text></svg>`;
+      function renderStats(me) {
+        const hs = (me.history || []).filter(h => !h.skipped), g = hs.reduce((a, h) => a + h.goals, 0), as = hs.reduce((a, h) => a + h.assists, 0), leg = hs.filter(isLegend), co = coachOf(me);
+        $('tab-stats').innerHTML = `<div class="bg-pitch-950/90 rounded-xl p-3 text-xs space-y-2"><div class="text-white font-bold">${me.playerName} • ${hs.length} stagioni giocate</div><div class="grid grid-cols-4 gap-2 text-center"><div><div class="font-display text-lg text-gold-400">${g}</div>gol</div><div><div class="font-display text-lg text-gold-400">${as}</div>assist</div><div><div class="font-display text-lg text-gold-400">${me.trophies || 0}</div>trofei</div><div><div class="font-display text-lg text-gold-400">${me.totalPoints || 0}</div>punti</div></div><div class="text-gray-400">GEN stagione per stagione</div>${chartLine(hs.map(h => h.genAfter), '#ef4444')}<div class="text-gray-400">Gol + assist per stagione</div>${chartBars(hs.map(h => h.goals + h.assists), '#ef4444')}</div>
+          <div class="bg-pitch-950/90 rounded-xl p-3 text-xs space-y-1 text-gray-200"><div>🧑‍🏫 Allenatore: <b class="text-white">${co.n}</b> <span class="text-gray-500">(${co.d})</span></div><div>🇮🇹 Nazionale: ${calledUp(me) ? 'convocato' : 'non convocato'} • ${me.captain ? '© Sei il capitano (+3 morale a stagione)' : 'Non sei capitano'}</div><div>⚔️ Rivale: <b class="text-white">${rivalOf(me)}</b> • ${me.rivalWins || 0} vinte / ${me.rivalLosses || 0} perse</div><div>🏅 Pallone d'Oro ${me.pdoWins || 0} • Scarpe d'oro ${me.bootWins || 0} • Giovane ${me.youngWins || 0}</div></div>
+          <div class="bg-pitch-950/90 rounded-xl p-3 text-xs space-y-1"><div class="text-white font-bold">🌟 Stagioni leggendarie: ${leg.length}</div><div class="flex gap-2 flex-wrap">${leg.map(h => jersey(h.age)).join('') || '<span class="text-gray-500">Servono 60 punti stagione, oppure campionato + coppa + coppa europea.</span>'}</div></div>
+          <button id="btn-share" class="btn-gold w-full py-3 rounded-xl text-xs uppercase">📤 Condividi la carriera</button>`;
+      }
+      $('tab-stats').onclick = (e) => {
+        if (!e.target.closest('#btn-share')) return;
+        const me = playersMap[currentUser?.uid]; if (!me) return;
+        const hs = (me.history || []).filter(h => !h.skipped), g = hs.reduce((a, h) => a + h.goals, 0), as = hs.reduce((a, h) => a + h.assists, 0);
+        const txt = `⚽ ${me.playerName} - carriera a ${me.age} anni\n${me.club} • GEN ${me.gen} (picco ${me.peakGen || me.gen})\nStagioni ${hs.length} • Gol ${g} • Assist ${as} • Trofei ${me.trophies || 0}\nPunti ${me.totalPoints || 0} • Palloni d'Oro ${me.pdoWins || 0} • Scarpe d'oro ${me.bootWins || 0}\nCareer Mode da Tavolo`;
+        const ov = document.createElement('div'); ov.className = 'fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4';
+        ov.innerHTML = '<div class="glass-card rounded-2xl p-5 w-full max-w-sm space-y-3"><div class="font-display text-xl text-gold-400">La tua carriera</div><textarea id="sh-t" rows="6" readonly class="w-full bg-pitch-950/80 border border-pitch-600 rounded-xl px-3 py-2 text-xs text-white"></textarea><button id="sh-c" class="btn-gold w-full py-3 rounded-xl text-sm font-bold">Copia / Condividi</button><button id="sh-x" class="w-full py-3 rounded-xl bg-pitch-700 border border-gold-500/40 text-gold-400 text-sm font-bold">Chiudi</button></div>';
+        document.body.appendChild(ov); const ta = ov.querySelector('#sh-t'); ta.value = txt;
+        ov.querySelector('#sh-x').onclick = () => ov.remove();
+        ov.querySelector('#sh-c').onclick = async () => {
+          try { if (navigator.share) { await navigator.share({ text: txt }); return; } } catch (e) {}
+          try { await navigator.clipboard.writeText(txt); showToast('Copiato!', 'gold'); } catch (e) { ta.select(); showToast('Seleziona e copia il testo.', 'info'); }
+        };
+      };
+
+      // ===== V7: animazioni, suoni, specialità, focus, rischio, giornale, figurine =====
+      let FAST = false, SND = true;
+      try { FAST = localStorage.getItem('cmt_fast') === '1'; SND = localStorage.getItem('cmt_snd') !== '0'; } catch (e) {}
+      let AC = null;
+      function sfx(k) {
+        if (!SND) return;
+        try {
+          AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime;
+          const tone = (f, d, type = 'square', v = 0.06, at = 0) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + d); o.connect(g); g.connect(AC.destination); o.start(t + at); o.stop(t + at + d); };
+          if (k === 'clack') { tone(900, 0.05); tone(500, 0.07, 'square', 0.05, 0.06); }
+          if (k === 'whistle') { tone(2200, 0.3, 'sine', 0.05); tone(2400, 0.3, 'sine', 0.05, 0.4); }
+          if (k === 'cheer') [392, 494, 587, 784].forEach((f, i) => tone(f, 0.28, 'triangle', 0.07, i * 0.12));
+        } catch (e) {}
+      }
+      function confetti() {
+        if (FAST) return;
+        const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;z-index:120;pointer-events:none'; c.width = innerWidth; c.height = innerHeight; document.body.appendChild(c);
+        const x = c.getContext('2d'), cols = ['#ef4444', '#ffffff', '#f5c542', '#3b82f6', '#22c55e'];
+        const ps = Array.from({ length: 140 }, () => ({ x: Math.random() * c.width, y: -20 - Math.random() * c.height * 0.5, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 4, s: 4 + Math.random() * 6, c: cols[Math.floor(Math.random() * cols.length)], a: Math.random() * 6 }));
+        let f = 0; (function step() { x.clearRect(0, 0, c.width, c.height); ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.a += .15; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); x.restore(); }); if (++f < 150) requestAnimationFrame(step); else c.remove(); })();
+      }
+      function rollAnim() {
+        const r = rollDice(); if (FAST) return Promise.resolve(r);
+        return new Promise((res) => {
+          const ov = document.createElement('div'); ov.className = 'fixed inset-0 z-[110] bg-black/70 flex items-center justify-center';
+          ov.innerHTML = '<div id="dv" style="font-size:96px;width:150px;height:150px;border-radius:24px;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;font-weight:900;box-shadow:0 0 40px #ef4444;transition:transform .08s"></div>';
+          document.body.appendChild(ov); const d = ov.querySelector('#dv'); let n = 0;
+          const iv = setInterval(() => {
+            d.textContent = 1 + Math.floor(Math.random() * 6); d.style.transform = `rotate(${(n % 2 ? 1 : -1) * (10 + n * 3)}deg) scale(${1 + (n % 3) * 0.05})`; if (n % 2 === 0) sfx('clack'); n++;
+            if (n >= 11) { clearInterval(iv); d.style.transform = 'rotate(0) scale(1.25)'; d.textContent = r; setTimeout(() => { ov.remove(); res(r); }, 650); }
+          }, 80);
+        });
+      }
+      const TRAITS = [
+        { id: 'sniper', n: '🎯 Cecchino', d: '+8% gol (50 gol in carriera)', f: (m, h) => h.reduce((a, x) => a + x.goals, 0) >= 50 },
+        { id: 'engine', n: '⚙️ Motore', d: '+8% assist (40 assist in carriera)', f: (m, h) => h.reduce((a, x) => a + x.assists, 0) >= 40 },
+        { id: 'leader', n: '👑 Leader', d: '+2 morale a stagione (capitano o 3 trofei)', f: (m) => !!m.captain || (m.trophies || 0) >= 3 },
+        { id: 'cold', n: '🧊 Rigori freddi', d: "25% di ribaltare una finale persa (5 trofei o un Pallone d'Oro)", f: (m) => (m.trophies || 0) >= 5 || (m.pdoWins || 0) >= 1 }
+      ];
+      const hasTrait = (m, id) => { const t = TRAITS.find(x => x.id === id); return !!t && t.f(m, (m.history || []).filter(x => !x.skipped)); };
+      async function dice(conflict) {
+        const me = playersMap[currentUser?.uid] || {};
+        const mode = FAST ? 0 : await pick('🎲 Come giochi?', 'Sicuro: un dado. Rischio: due dadi, conta il migliore o il peggiore (a caso).', ['Sicuro', 'Rischio (doppio dado)']);
+        let r = await rollAnim();
+        if (mode === 1) { const r2 = await rollAnim(); r = Math.random() < 0.5 ? Math.max(r, r2) : Math.min(r, r2); }
+        if (r === 5 && hasTrait(me, 'cold') && Math.random() < 0.25) r = 6;
+        let res = getCupStageFromDice(r), won = r === 6;
+        if (won && conflict) { won = false; res = { stage: 'Finale (persa): un altro club ha già vinto' }; }
+        const k = stepOf(me), label = k === 'cup' ? 'Coppa di campionato' : k === 'euro' ? S.euroComp : S.intlName;
+        if (won) await playScene('win', `Vittoria: ${label}!`, me);
+        else if (r === 5 || r === 6) await playScene('lose', `Finale persa: ${label}`, me);
+        return { r, won, stage: res.stage };
+      }
+
+      // Barra opzioni
+      $('game-box').insertAdjacentHTML('beforebegin', '<div class="flex gap-2 text-[11px]"><button id="opt-snd" class="flex-1 py-2 rounded-xl bg-pitch-700 border border-gold-500/40 text-gold-400 font-bold"></button><button id="opt-fast" class="flex-1 py-2 rounded-xl bg-pitch-700 border border-gold-500/40 text-gold-400 font-bold"></button></div>');
+      const paintOpts = () => { $('opt-snd').textContent = SND ? '🔊 Suoni: sì' : '🔇 Suoni: no'; $('opt-fast').textContent = FAST ? '⚡ Rapido: sì' : '🎬 Animazioni: sì'; };
+      $('opt-snd').onclick = () => { SND = !SND; try { localStorage.setItem('cmt_snd', SND ? '1' : '0'); } catch (e) {} paintOpts(); sfx('clack'); };
+      $('opt-fast').onclick = () => { FAST = !FAST; try { localStorage.setItem('cmt_fast', FAST ? '1' : '0'); } catch (e) {} paintOpts(); };
+      paintOpts();
+
+      // Carte extra, eventi rari, fondazione
+      const RARE = [
+        { k: '🏟️', t: 'Invasione di campo', d: 'Un tifoso ti abbraccia in campo!', o: [{ l: 'Ridi', h: 12 }] },
+        { k: '💡', t: 'Blackout allo stadio', d: 'Partita sospesa, giornata strana.', o: [{ l: 'Aspetti', h: -2 }] },
+        { k: '🧤', t: 'Rigore parato di faccia', d: 'Il portiere para col viso. Virale!', o: [{ l: 'Social impazziti', h: 10, pts: 1 }] },
+        { k: '📞', t: "Chiamata dell'ultimo minuto", d: 'Il CT ti vuole subito in Nazionale.', o: [{ l: 'Parti!', h: 12, gen: 1 }] }
+      ];
+      CARDS2.push(
+        { k: '🎙️', t: 'Conferenza stampa', d: 'I giornalisti ti aspettano.', o: [{ l: 'Umile', h: 4 }, { l: 'Arrogante (rischio)', p: .4, win: { h: 10, pts: 1 }, lose: { h: -10 } }, { l: 'Diplomatico', h: 2 }, { l: 'Provocatorio (rischio)', p: .5, win: { h: 8 }, lose: { h: -8, pts: -1 } }] },
+        { k: '📸', t: 'Scandalo paparazzi', d: 'Una foto compromettente gira online.', o: [{ l: "Paga l'addetto stampa", h: -2, pts: -1 }, { l: 'Scuse pubbliche', h: -6 }] },
+        { k: '🟥', t: 'Cartellino rosso', d: 'Espulso in un big match.', o: [{ l: 'Chiedi scusa ai tifosi', h: -4 }, { l: 'Fai ricorso (rischio)', p: .4, win: { h: 3 }, lose: { h: -8, pts: -1 } }] },
+        { k: '📺', t: 'Il VAR annulla un gol', d: "Un gol decisivo cancellato all'ultimo.", o: [{ l: 'Accetti', h: -5 }] },
+        { k: '💚', t: 'Fondazione benefica', d: 'Vuoi creare una fondazione? Pesa nei voti degli amici.', need: m => !m.foundation, o: [{ l: 'Creala', h: 8, pts: -1, flag: 'foundation' }, { l: 'Non ora', h: 0 }] }
+      );
+
+      // Figurina, specialità, popolarità, storico a fisarmonica
+      const cardTier = (m) => { const g = m.peakGen || m.gen; return (m.pdoWins || 0) >= 1 || g >= 92 ? { n: 'Icona', c: '#a78bfa' } : g >= 85 ? { n: 'Oro', c: '#f5c542' } : g >= 75 ? { n: 'Argento', c: '#cbd5e1' } : { n: 'Bronzo', c: '#cd7f32' }; };
+      const fmtK = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + ' M' : n >= 1e3 ? Math.round(n / 1e3) + ' K' : String(n);
+      const _rst = renderStats; renderStats = function (me) {
+        const el = $('tab-stats'), sig = JSON.stringify([(me.history || []).length, me.totalPoints, me.trophies, me.gen, me.rivalWins, me.rivalLosses, me.captain, me.called, me.avatar, me.foundation, me.club, me.pdoWins, me.num]);
+        if (el.dataset.sig === sig) return; el.dataset.sig = sig; _rst(me);
+        const t = cardTier(me), hs = (me.history || []).filter(h => !h.skipped);
+        el.insertAdjacentHTML('afterbegin', `<div style="border:3px solid ${t.c};box-shadow:0 0 16px ${t.c}66;border-radius:16px;padding:10px;display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#111,#262626)">${avatarSVG(me.avatar, 72, me.num)}<div class="text-xs text-gray-300"><div class="font-display text-lg text-white">${me.playerName}</div><div>GEN ${me.gen} • ${me.club}</div><div style="color:${t.c}" class="font-bold uppercase">Figurina ${t.n}${me.foundation ? ' • 💚 Icona umana' : ''}</div></div></div>`);
+        const fol = hs.reduce((a, h) => a + h.score * 900 + h.trophiesWon * 6000 + (isLegend(h) ? 20000 : 0), 1000) + (me.pdoWins || 0) * 100000;
+        const acc = hs.map(h => `<details class="bg-pitch-950/80 rounded-xl px-3 py-2"><summary class="text-white cursor-pointer">Età ${h.age} • ${h.club} • <b class="text-gold-400">${h.score} pt</b></summary><div class="text-gray-300 pt-1">${h.leaguePos}° • ${h.goals} gol, ${h.assists} assist • GEN ${h.genAfter} • 🏆 ${h.trophiesWon}</div></details>`).join('');
+        el.querySelector('#btn-share').insertAdjacentHTML('beforebegin', `<div class="bg-pitch-950/90 rounded-xl p-3 text-xs space-y-1"><div class="text-white font-bold">⭐ Specialità</div>${TRAITS.map(x => { const ok = x.f(me, hs); return `<div class="${ok ? 'text-white' : 'text-gray-600'}">${ok ? '' : '🔒 '}${x.n} <span class="text-gray-500">${x.d}</span></div>`; }).join('')}<div class="text-gray-300 pt-1">📱 Follower: <b class="text-white">${fmtK(fol)}</b></div></div><div class="space-y-1.5 text-xs"><div class="text-white font-bold">📚 Storico stagioni</div>${acc || '<div class="text-gray-500">Nessuna stagione ancora.</div>'}</div>`);
+      };
+
+      // Destino dopo il ritiro e documentario
+      function destinyHtml(me) {
+        const hs = (me.history || []).filter(h => !h.skipped); if (!hs.length) return '';
+        const dest = ((me.pdoWins || 0) >= 2 || (me.trophies || 0) >= 12) ? 'Allenatore di una big' : (me.peakGen || me.gen) >= 88 ? 'Opinionista TV' : me.captain ? 'Dirigente' : 'Influencer calcistico';
+        const best = [...hs].sort((a, b) => b.score - a.score)[0], worst = [...hs].sort((a, b) => a.score - b.score)[0], last = hs[hs.length - 1], first = hs[0];
+        const row = (t, x) => `<div><b class="text-white">${t}</b> — ${x}</div>`;
+        return `<div class="bg-pitch-950/90 border border-gold-500/30 rounded-xl p-3 text-xs space-y-1 text-gray-300"><div class="font-display text-gold-400 uppercase">🎬 Documentario di fine carriera</div>${row("L'esordio", `a ${first.age} anni con ${first.club}: ${first.goals} gol e ${first.assists} assist.`)}${row('La notte da ricordare', `a ${best.age} anni con ${best.club}: ${best.score} punti e ${best.trophiesWon} trofei.`)}${row('La caduta', `a ${worst.age} anni, ${worst.club}: solo ${worst.score} punti.`)}${row('La redenzione', `chiudi a ${last.age} anni con ${me.trophies || 0} trofei e ${me.totalPoints || 0} punti.`)}<div class="text-white font-bold pt-1">Dopo il ritiro: ${dest}</div></div>`;
+      }
+
+      // ===== V8: scene animate con il tuo personaggio =====
+      const cssScenes = document.createElement('style');
+      cssScenes.textContent = `@keyframes cmt-jump{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}
+@keyframes cmt-armL{from{transform:rotate(0)}to{transform:rotate(150deg)}}
+@keyframes cmt-armR{from{transform:rotate(0)}to{transform:rotate(-150deg)}}
+@keyframes cmt-walk{from{transform:translateX(-130px)}to{transform:translateX(0)}}
+@keyframes cmt-bob{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-6px) rotate(6deg)}}
+@keyframes cmt-tw{0%,100%{opacity:.2;transform:scale(.6)}50%{opacity:1;transform:scale(1.2)}}
+@keyframes cmt-rain{from{transform:translateY(-10px);opacity:0}30%{opacity:1}to{transform:translateY(80px);opacity:0}}
+@keyframes cmt-talk{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1.2)}}
+@keyframes cmt-flash{0%,60%,100%{opacity:0}5%,10%{opacity:.85}}
+@keyframes cmt-pop{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
+@keyframes cmt-kick{from{transform:rotate(0)}to{transform:rotate(-60deg)}}
+@keyframes cmt-shot{0%{transform:translate(0,0) scale(1)}100%{transform:translate(95px,-62px) scale(.7)}}
+@keyframes cmt-net{0%,100%{transform:translateX(0)}30%{transform:translateX(6px)}60%{transform:translateX(-3px)}}
+@keyframes cmt-spot{0%,100%{opacity:.5}50%{opacity:1}}
+@keyframes cmt-dots{0%,100%{opacity:.2}50%{opacity:1}}
+.cmt-jump{animation:cmt-jump .55s ease-in-out infinite}
+.cmt-aL{animation:cmt-armL .5s ease-in-out infinite alternate}
+.cmt-aR{animation:cmt-armR .5s ease-in-out infinite alternate}
+.cmt-aRd{animation:cmt-armR .6s ease-out 1.3s both}
+.cmt-walk{animation:cmt-walk 1.2s ease-out both}
+.cmt-kick{animation:cmt-kick .35s ease-in .3s both}
+.cmt-spot{animation:cmt-spot 1.4s ease-in-out infinite}
+.cmt-tw,.cmt-bob,.cmt-talk,.cmt-pop{transform-box:fill-box;transform-origin:center}
+.cmt-tw{animation:cmt-tw 1s infinite}
+.cmt-bob{animation:cmt-bob .55s ease-in-out infinite}
+.cmt-talk{animation:cmt-talk .35s infinite}
+.cmt-pop{animation:cmt-pop .35s ease-out 1.7s both}`;
+      document.head.appendChild(cssScenes);
+      function figure(av, o) {
+        const a = av || {}, OX = o.ox || 0, pose = o.pose, skin = SKIN[a.skin || 0], hair = HAIR[a.hair || 0], kit = KIT[a.kit || 0], dark = a.kit === 3 || a.kit === 5, X = (x) => x + OX;
+        const org = (x, y) => `transform-origin:${X(x)}px ${y}px`, sad = pose === 'sad';
+        const aL = pose === 'win' ? 'cmt-aL' : '', aR = pose === 'win' ? 'cmt-aR' : pose === 'ballon' ? 'cmt-aRd' : '';
+        const mouth = sad ? `<path d="M${X(44)} 43q6-5 12 0" stroke="#222" stroke-width="2" fill="none"/>` : pose === 'speak' ? `<ellipse class="cmt-talk" cx="${X(50)}" cy="41" rx="4" ry="3" fill="#7a1f1f"/>` : `<path d="M${X(43)} 39q7 8 14 0" stroke="#222" stroke-width="2" fill="none"/>`;
+        const arm = (cls, sx, ex) => `<g class="${cls}" style="${org(sx, 56)}"><line x1="${X(sx)}" y1="56" x2="${X(ex)}" y2="84" stroke="${skin}" stroke-width="7" stroke-linecap="round"/><circle cx="${X(ex)}" cy="86" r="4.5" fill="${skin}"/></g>`;
+        const leg = (cls, x) => `<g class="${cls}" style="${org(x, 88)}"><line x1="${X(x)}" y1="88" x2="${X(x)}" y2="124" stroke="${skin}" stroke-width="8" stroke-linecap="round"/><ellipse cx="${X(x + 2)}" cy="127" rx="8" ry="4" fill="#111"/></g>`;
+        return `<g class="${pose === 'win' ? 'cmt-jump' : ''}">${leg('', 42)}${leg(pose === 'kick' ? 'cmt-kick' : '', 58)}<rect x="${X(36)}" y="82" width="28" height="14" rx="4" fill="${kit}" opacity=".9"/><rect x="${X(32)}" y="50" width="36" height="38" rx="9" fill="${kit}"/><text x="${X(50)}" y="76" text-anchor="middle" font-size="16" font-weight="800" fill="${dark ? '#111' : '#fff'}">${o.num ?? a.num ?? 10}</text>${arm(aL, 32, 28)}${arm(aR, 68, 72)}<g style="${sad ? org(50, 48) + ';transform:rotate(16deg) translateY(4px)' : ''}"><circle cx="${X(50)}" cy="34" r="14" fill="${skin}"/><path d="M${X(36)} 32q0-18 14-18t14 18q-6-7-14-7t-14 7z" fill="${hair}"/><circle cx="${X(45)}" cy="34" r="1.8" fill="#222"/><circle cx="${X(55)}" cy="34" r="1.8" fill="#222"/>${mouth}</g></g>`;
+      }
+      function sceneSvg(kind, av, num) {
+        const star = (x, y, d) => `<text class="cmt-tw" x="${x}" y="${y}" font-size="12" fill="#f5c542" style="animation-delay:${d}s">✦</text>`;
+        if (kind === 'win') return `<svg viewBox="0 -20 100 160" class="w-64">${star(8, 20, 0)}${star(88, 24, .3)}${star(14, 70, .6)}${star(86, 64, .9)}<g class="cmt-bob"><path d="M42 -14h16v10q0 8-8 9q-8-1-8-9z" fill="#f5c542"/><rect x="47" y="4" width="6" height="5" fill="#f5c542"/><rect x="42" y="8" width="16" height="3" rx="1" fill="#b8860b"/></g>${figure(av, { pose: 'win', num })}</svg>`;
+        if (kind === 'lose') return `<svg viewBox="0 -20 100 160" class="w-64"><ellipse cx="38" cy="-6" rx="14" ry="8" fill="#6b7280"/><ellipse cx="55" cy="-8" rx="16" ry="9" fill="#6b7280"/>${[32, 42, 52, 62, 70].map((x, i) => `<line class="cmt-raind" x1="${x}" y1="2" x2="${x - 2}" y2="10" stroke="#60a5fa" stroke-width="2" style="animation:cmt-rain .9s infinite;animation-delay:${i * .17}s"/>`).join('')}${figure(av, { pose: 'sad', num })}</svg>`;
+        if (kind === 'ballon') return `<svg viewBox="0 0 200 150" class="w-72"><defs><linearGradient id="spg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7c2" stop-opacity=".85"/><stop offset="1" stop-color="#fff7c2" stop-opacity="0"/></linearGradient></defs><polygon class="cmt-spot" points="100,0 50,140 150,140" fill="url(#spg)"/><rect x="68" y="128" width="64" height="20" rx="4" fill="#b8860b"/><text x="100" y="143" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">1</text><g class="cmt-walk">${figure(av, { pose: 'ballon', ox: 50, num })}</g><g class="cmt-pop"><circle cx="137" cy="22" r="8" fill="#f5c542" stroke="#b8860b" stroke-width="1.5"/><path d="M137 16l5 4-2 6h-6l-2-6z" fill="#7a5b00"/></g>${star(40, 40, 0)}${star(160, 50, .4)}${star(30, 100, .8)}${star(170, 100, 1.2)}</svg>`;
+        if (kind === 'press') return `<svg viewBox="0 0 200 150" class="w-72">${figure(av, { pose: 'speak', ox: 50, num })}<rect x="40" y="100" width="120" height="40" rx="4" fill="#2a2a2a" stroke="#ef4444"/><rect x="82" y="90" width="3" height="12" fill="#ddd"/><circle cx="83.5" cy="88" r="4" fill="#111" stroke="#ddd"/><rect x="116" y="90" width="3" height="12" fill="#ddd"/><circle cx="117.5" cy="88" r="4" fill="#111" stroke="#ddd"/><rect x="6" y="110" width="24" height="16" rx="3" fill="#444"/><circle cx="18" cy="118" r="5" fill="#9ca3af"/><rect x="170" y="110" width="24" height="16" rx="3" fill="#444"/><circle cx="182" cy="118" r="5" fill="#9ca3af"/><path d="M126 8h60a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6h-44l-10 9v-9h-6a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z" fill="#fff"/>${[146, 159, 172].map((x, i) => `<circle cx="${x}" cy="25" r="3.5" fill="#111" style="animation:cmt-dots 1s infinite;animation-delay:${i * .25}s"/>`).join('')}<rect width="200" height="150" fill="#fff" style="animation:cmt-flash 1.6s infinite;animation-delay:.2s;opacity:0"/><rect width="200" height="150" fill="#fff" style="animation:cmt-flash 1.6s infinite;animation-delay:.9s;opacity:0"/></svg>`;
+        return `<svg viewBox="0 0 220 150" class="w-72"><line x1="0" y1="131" x2="220" y2="131" stroke="#2f7d3a" stroke-width="3"/><g style="animation:cmt-net .5s 1.1s both"><rect x="150" y="45" width="60" height="86" fill="rgba(255,255,255,.06)" stroke="#fff" stroke-width="3"/>${[0, 1, 2, 3, 4].map(i => `<line x1="${160 + i * 12}" y1="45" x2="${160 + i * 12}" y2="131" stroke="#fff" stroke-opacity=".3"/>`).join('')}${[0, 1, 2, 3].map(i => `<line x1="150" y1="${62 + i * 17}" x2="210" y2="${62 + i * 17}" stroke="#fff" stroke-opacity=".3"/>`).join('')}</g>${figure(av, { pose: 'kick', ox: 10, num })}<g style="transform-box:fill-box;transform-origin:center;animation:cmt-shot .7s ease-out .45s both"><circle cx="86" cy="126" r="6" fill="#fff" stroke="#111"/><path d="M86 122l3 2-1 3h-4l-1-3z" fill="#111"/></g></svg>`;
+      }
+      async function playScene(kind, caption, me) {
+        if (FAST || !me) return;
+        const ov = document.createElement('div'); ov.className = 'fixed inset-0 z-[115] flex flex-col items-center justify-center bg-black/85 px-4';
+        ov.innerHTML = sceneSvg(kind, me.avatar, me.num) + `<div class="font-display text-2xl text-gold-400 uppercase mt-3 text-center">${caption}</div><div class="text-xs text-gray-400 mt-2">tocca per continuare</div>`;
+        document.body.appendChild(ov); sfx(kind === 'lose' ? 'whistle' : kind === 'press' ? 'clack' : 'cheer');
+        await new Promise((res) => { const done = () => { ov.remove(); res(); }; ov.onclick = done; setTimeout(done, kind === 'ballon' ? 3800 : 2600); });
+      }
+
+      // Contratto iniziale, stemmi, sincronizzazione mondiale
+      let contractInit = false, lastWorld = '';
+      const _rmp2 = renderMyPlayerCard; renderMyPlayerCard = function () {
+        _rmp2();
+        const me = playersMap[currentUser?.uid]; if (!me || !me.created) { renderGame(); return; }
+        renderGame();
+        $('card-club').innerHTML = `${crest(me.club, 18)} ${me.club}`; $('sim-club-name').innerHTML = `${crest(me.club, 16)} ${me.club}`;
+        if (me.contractLeft == null && !contractInit) { contractInit = true; updateDoc(PDOC(currentUser.uid), { contractLeft: 2 + rnd(3) }); }
+        const sig = JSON.stringify([me.totalPoints, me.trophies, me.totalGA, me.peakGen, me.club, me.playerName]);
+        if (offlineMode && sig !== lastWorld) { lastWorld = sig; setTimeout(publishOffline, 300); }
+      };
+      const _eru = enterRoomUI; enterRoomUI = function (c) {
+        _eru(c); $('p-name').value = currentUserName; $('p-name').parentElement.classList.add('hidden');
+        if (!offlineMode) { const l = getOS().filter(x => x.code !== c); l.unshift({ code: c, name: currentUserName }); try { localStorage.setItem(OS_KEY, JSON.stringify(l.slice(0, 8))); } catch (x) {} renderOnlineSlots(); }
+        spinBtns.forEach(id => { $(id).disabled = false; $(id).classList.remove('opacity-40'); });
+      };
+      // ===== Slot carriere (offline e online) e record offline =====
+      const SLOT_MAX = 5, slotCode = (n) => `CM-LOCAL-${n}`, OS_KEY = 'cmt_online_slots';
+      async function readSlots() {
+        if (!localDb) localDb = makeLocalDb();
+        const out = [];
+        for (let n = 1; n <= SLOT_MAX; n++) {
+          const rm = await localDb.doc(`rooms/${slotCode(n)}`).get(); if (!rm.exists) continue;
+          const pl = await localDb.doc(`room_${slotCode(n)}_players/local`).get();
+          out.push({ n, p: pl.exists ? pl.data() : {} });
+        }
+        return out;
+      }
+      const slotRow = (title, sub, go, del) => `<div class="flex items-center gap-2 bg-pitch-950/80 border border-pitch-700 rounded-xl p-2.5"><div class="flex-1 min-w-0"><div class="text-sm text-white truncate">${title}</div><div class="text-[11px] text-gray-400 truncate">${sub}</div></div><button ${go} class="px-3 py-1.5 rounded-lg btn-gold text-xs">Continua</button><button ${del} class="px-2.5 py-1.5 rounded-lg bg-pitch-700 text-xs">🗑</button></div>`;
+      async function renderSlots() {
+        const sl = await readSlots();
+        $('slots-offline').innerHTML = sl.length ? sl.map(s => slotRow(`${s.p.playerName || s.p.ownerName || 'Nuova carriera'}`, `${s.p.club || 'da creare'} • ${s.p.age || ''} anni • ${s.p.totalPoints || 0} pt • ${s.p.status || ''}`, `data-slot-go="${s.n}"`, `data-slot-del="${s.n}"`)).join('') : '<div class="text-xs text-gray-500">Nessuna carriera salvata.</div>';
+        const rec = sl.filter(s => s.p.created).sort((a, b) => (b.p.totalPoints || 0) - (a.p.totalPoints || 0));
+        $('offline-record').innerHTML = rec.length ? '<div class="text-xs font-bold text-gold-400 uppercase pt-1">🏆 Record carriere offline</div>' + rec.map((s, i) => `<div class="flex items-center gap-2 text-xs text-gray-200"><span class="font-display text-gold-400 w-5">${i + 1}</span>${crest(s.p.club, 14)}<span class="flex-1 truncate">${s.p.playerName}</span><span class="font-display text-gold-400">${s.p.totalPoints || 0}</span></div>`).join('') : '';
+      }
+      const getOS = () => { try { return JSON.parse(localStorage.getItem(OS_KEY) || '[]'); } catch (e) { return []; } };
+      function renderOnlineSlots() {
+        const l = getOS();
+        $('slots-online').innerHTML = l.length ? l.map((s, i) => slotRow(`Stanza ${s.code}`, s.name, `data-os-go="${i}"`, `data-os-del="${i}"`)).join('') : '<div class="text-xs text-gray-500">Nessuna stanza salvata.</div>';
+      }
+      $('view-entry').insertAdjacentHTML('beforeend', '<div id="online-box" class="glass-card rounded-2xl p-5 space-y-3"><h3 class="font-display text-lg text-gold-400 uppercase">Le tue stanze online</h3><div id="slots-online" class="space-y-2"></div></div>');
+      $('btn-offline').onclick = async () => {
+        const name = $('off-name').value.replace(/[<>&"'`]/g, '').trim();
+        if (!name) return showToast('Inserisci il tuo nome.', 'info');
+        const used = (await readSlots()).map(s => s.n), n = [1, 2, 3, 4, 5].find(x => !used.includes(x));
+        if (!n) return showToast('Slot pieni: elimina una carriera.', 'info');
+        useLocal(); $('create-username').value = name; forcedCode = slotCode(n); createRoom();
+      };
+      $('offline-box').addEventListener('click', async (e) => {
+        const go = e.target.closest('[data-slot-go]'), del = e.target.closest('[data-slot-del]');
+        if (go) { const s = (await readSlots()).find(x => x.n == go.dataset.slotGo); if (!s) return; useLocal(); $('join-username').value = s.p.ownerName || 'Giocatore'; $('join-code').value = slotCode(s.n); joinRoom(); }
+        if (del && (await pick('Elimina carriera', 'Vuoi eliminare questa carriera? Sparisce anche dai record.', ['Elimina', 'Annulla'])) === 0) { const c = slotCode(del.dataset.slotDel); localDb.purge([`rooms/${c}`, `room_${c}_`]); renderSlots(); }
+      });
+      $('online-box').addEventListener('click', async (e) => {
+        const go = e.target.closest('[data-os-go]'), del = e.target.closest('[data-os-del]'), l = getOS();
+        if (go) { const s = l[+go.dataset.osGo]; $('join-username').value = s.name; $('join-code').value = s.code; joinRoom(); }
+        if (del && (await pick('Rimuovi stanza', 'Toglierla dalla tua lista?', ['Rimuovi', 'Annulla'])) === 0) { const s = l.splice(+del.dataset.osDel, 1)[0]; try { localStorage.setItem(OS_KEY, JSON.stringify(l)); } catch (x) {} try { if (s) await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${s.code}_players`, currentUser.uid)); } catch (x) {} renderOnlineSlots(); }
+      });
+      $('btn-leave-room').addEventListener('click', () => setTimeout(() => { renderSlots(); renderOnlineSlots(); }, 60));
+      renderSlots(); renderOnlineSlots();
+      // ===== V4: account, schermata iniziale, classifica mondiale offline, cronologia =====
+      const ACC_KEY = 'cmt_acc', EXP_MS = 8 * 24 * 3600 * 1000, ONLINE = { cap: null };
+      let account = null, offWorldUnsub = null, offWorldList = [];
+      const cleanName = (t) => String(t || '').replace(/[<>&"'`\/\\.]/g, '').trim().slice(0, 20);
+
+      // Filtro nomi utente volgari (italiano e inglese, anche con numeri e simboli al posto delle lettere)
+      const normName = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[0@]/g, 'o').replace(/[1!|]/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/[5$]/g, 's').replace(/7/g, 't').replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
+      const BAD_SUB = ['cazzo', 'minchia', 'merda', 'stronz', 'puttan', 'vaffanculo', 'fanculo', 'coglion', 'sborr', 'ricchion', 'frocio', 'porcodio', 'porcamadonna', 'diocane', 'dioporco', 'mignotta', 'zoccola', 'bastard', 'pompin', 'inculo', 'fuck', 'shit', 'bitch', 'cunt', 'nigg', 'faggot', 'whore', 'slut', 'asshole', 'hitler', 'mongoloid', 'handicappat', 'cancroa'].map(normName);
+      const BAD_WORD = ['culo', 'figa', 'fica', 'troia', 'negro', 'sega', 'dick', 'cock', 'nazi', 'puta', 'tette', 'pene', 'vagina', 'porn'].map(normName);
+      function isBadName(name) {
+        const whole = normName(name);
+        if (BAD_SUB.some(w => whole.includes(w)) || BAD_WORD.includes(whole)) return true;
+        return String(name).split(/[^A-Za-z0-9@$!|]+/).some(t => t && BAD_WORD.includes(normName(t)));
+      }
+      const nameKey = (n) => n.toLowerCase().replace(/[^a-z0-9_-]/g, (c) => '~' + c.charCodeAt(0).toString(16));
+      const sha = async (t) => { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cmt1|' + t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); };
+
+      $('view-entry').classList.add('hidden');
+      $('view-entry').insertAdjacentHTML('beforebegin', `
+        <section id="view-login" class="space-y-4">
+          <div class="glass-card rounded-3xl p-6 text-center space-y-4">
+            <div class="text-5xl">⚽</div>
+            <h2 class="font-display text-3xl text-white uppercase leading-tight">Career Mode<br><span class="text-gold-400">da Tavolo</span></h2>
+            <input id="lg-name" type="text" maxlength="20" placeholder="Nome utente (serve solo per creare)" class="w-full bg-pitch-950/80 border border-pitch-600 rounded-xl px-4 py-3 text-sm text-white outline-none">
+            <input id="lg-pass" type="password" maxlength="40" placeholder="Password" class="w-full bg-pitch-950/80 border border-pitch-600 rounded-xl px-4 py-3 text-sm text-white outline-none">
+            <button id="btn-login" class="btn-gold w-full py-3.5 rounded-xl text-sm uppercase">Accedi (basta la password)</button>
+            <button id="btn-signup" class="w-full py-3 rounded-xl bg-pitch-700 border border-gold-500/40 text-gold-400 text-sm font-bold">Crea un nuovo account</button>
+            <p class="text-[11px] text-gray-400">Il nome utente è anche il nome della tua carriera e può ripetersi. La password no: deve essere unica.</p>
+          </div>
+        </section>`);
+
+      async function touchAcc(id) { try { await _dbCap.doc('accounts/' + id).update({ lastSeen: Date.now() }); } catch (e) {} }
+      function loginOk(a, key) {
+        account = { ...a, uid: a.uid || a.id }; ONLINE.cap = _dbCap; currentUser = { uid: account.uid };
+        try { localStorage.setItem(ACC_KEY, JSON.stringify({ id: a.id, name: a.name, uid: account.uid })); } catch (e) {}
+        ['create-username', 'join-username', 'off-name'].forEach(id => { $(id).value = a.name; $(id).classList.add('hidden'); });
+        $('entry-user-id').textContent = a.name;
+        $('acc-name').textContent = a.name;
+        $('view-login').classList.add('hidden'); $('view-entry').classList.remove('hidden');
+        if (offWorldUnsub) { try { offWorldUnsub(); } catch (e) {} }
+        offWorldUnsub = ONLINE.cap.collection('offworld').onSnapshot((q) => { offWorldList = q.docs.map(d => d.data()); renderOffWorld(); }, () => {});
+        renderSlots(); renderOnlineSlots();
+      }
+      $('btn-login').onclick = async () => {
+        const pw = $('lg-pass').value; if (!pw) return showToast('Scrivi la password.', 'info');
+        if (!_dbCap) return showToast('Connessione non pronta, riprova tra poco.', 'info');
+        const id = await sha(pw), s = await _dbCap.doc('accounts/' + id).get();
+        if (!s.exists) return showToast('Password non trovata. Controlla o crea un account.', 'info');
+        const a = s.data(); await touchAcc(id); loginOk({ id, name: a.name, uid: a.uid || id });
+      };
+      $('btn-signup').onclick = async () => {
+        const name = cleanName($('lg-name').value), pw = $('lg-pass').value;
+        if (name.length < 3) return showToast('Nome utente: almeno 3 caratteri.', 'info');
+        if (isBadName(name)) return showToast('Questo nome utente non è consentito. Scegline un altro.', 'info');
+        if (pw.length < 4) return showToast('Password: almeno 4 caratteri.', 'info');
+        if (!_dbCap) return showToast('Connessione non pronta, riprova tra poco.', 'info');
+        const id = await sha(pw);
+        if ((await _dbCap.doc('accounts/' + id).get()).exists) return showToast('Questa password è già usata: scegline un\'altra.', 'info');
+        await _dbCap.doc('accounts/' + id).set({ name, uid: id, created: Date.now(), lastSeen: Date.now() });
+        loginOk({ id, name, uid: id });
+      };
+      async function autoLogin() {
+        let saved = null; try { saved = JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); } catch (e) {}
+        if (!saved || !_dbCap) return;
+        try { const s = await _dbCap.doc('accounts/' + saved.id).get(); if (s.exists) { await touchAcc(saved.id); loginOk({ id: saved.id, name: s.data().name, uid: s.data().uid || saved.id }); } } catch (e) {}
+      }
+
+      // Barra account, ordine sezioni, classifica mondiale offline
+      const hdr = (t) => `<div class="font-display text-xl text-gold-400 uppercase px-1 pt-2">${t}</div>`;
+      $('view-entry').insertAdjacentHTML('afterbegin', '<div class="glass-card rounded-2xl p-3 flex items-center gap-2"><div class="flex-1 min-w-0 text-sm text-white truncate">👤 <b id="acc-name"></b></div><button id="btn-history" class="px-3 py-2 rounded-xl bg-pitch-700 border border-gold-500/40 text-gold-400 text-xs font-bold">📜 Cronologia</button><button id="btn-logout" class="px-3 py-2 rounded-xl btn-gold text-xs uppercase">Esci</button></div>');
+      $('btn-create-room').closest('.glass-card').insertAdjacentHTML('beforebegin', hdr('🌐 Carriere online'));
+      $('offline-box').before($('online-box'));
+      $('offline-box').insertAdjacentHTML('beforebegin', hdr('👤 Carriere offline'));
+      $('offline-record').classList.add('hidden');
+      $('offline-box').insertAdjacentHTML('afterend', '<div id="offworld-box" class="glass-card rounded-2xl p-5 space-y-2"><h3 class="font-display text-lg text-gold-400 uppercase">🌍 Classifica mondiale offline</h3><div id="offworld-list" class="space-y-1.5 text-xs"></div></div>');
+      function renderOffWorld() {
+        const rows = [...offWorldList].sort((a, b) => (b.points || 0) - (a.points || 0)).slice(0, 30);
+        $('offworld-list').innerHTML = rows.map((p, i) => `<div class="flex items-center gap-2 bg-pitch-950/90 border ${account && p.acc === account.uid ? 'border-gold-500' : 'border-pitch-700'} rounded-xl px-3 py-2"><span class="font-display text-gold-400 w-6">${i + 1}</span><span class="flex-1 truncate text-white">${p.name}</span><span class="font-display text-gold-400">${p.points}</span></div>`).join('') || '<div class="text-gray-500">Ancora nessuna carriera in classifica.</div>';
+      }
+      async function publishOffline() {
+        if (!account || !ONLINE.cap) return;
+        const best = (await readSlots()).filter(s => s.p.created).reduce((m, s) => Math.max(m, s.p.totalPoints || 0), -1);
+        try { if (best < 0) await ONLINE.cap.doc('offworld/' + account.uid).delete(); else await ONLINE.cap.doc('offworld/' + account.uid).set({ name: account.name, points: best, acc: account.uid, ts: Date.now() }); } catch (e) {}
+      }
+      const _rs = renderSlots; renderSlots = async function () { await _rs(); publishOffline(); };
+      $('btn-logout').onclick = () => {
+        restoreOnline(); try { localStorage.removeItem(ACC_KEY); } catch (e) {}
+        if (offWorldUnsub) { try { offWorldUnsub(); } catch (e) {} offWorldUnsub = null; }
+        account = null; currentUser = null; $('lg-pass').value = '';
+        $('view-entry').classList.add('hidden'); $('view-login').classList.remove('hidden');
+      };
+
+      // Cronologia eventi (schermata secondaria)
+      $('btn-history').onclick = async () => {
+        const sl = await readSlots();
+        const opts = [...sl.map(s => ({ label: `Offline • ${s.p.playerName || 'Nuova'} (slot ${s.n})`, cap: localDb, col: `room_${slotCode(s.n)}_logs` })), ...getOS().map(o => ({ label: `Online • stanza ${o.code}`, cap: ONLINE.cap, col: `room_${o.code}_logs` }))];
+        const ov = document.createElement('div'); ov.className = 'fixed inset-0 z-[100] bg-black/90 flex flex-col p-4';
+        ov.innerHTML = `<div class="flex items-center justify-between mb-3"><div class="font-display text-xl text-gold-400 uppercase">📜 Cronologia eventi</div><button id="h-close" class="btn-gold px-4 py-2 rounded-xl text-xs uppercase">Esci</button></div>${opts.length ? `<select id="h-sel" class="w-full bg-pitch-950 border border-pitch-600 rounded-xl px-3 py-2 text-sm text-gold-400 outline-none">${opts.map((o, i) => `<option value="${i}">${o.label}</option>`).join('')}</select>` : '<div class="text-gray-400 text-sm">Nessuna carriera ancora.</div>'}<div id="h-list" class="flex-1 overflow-y-auto space-y-2 mt-3 text-xs"></div>`;
+        document.body.appendChild(ov);
+        let unsub = null; const stop = () => { if (unsub) { try { unsub(); } catch (e) {} unsub = null; } };
+        const load = () => {
+          stop(); const o = opts[+(ov.querySelector('#h-sel')?.value || 0)]; if (!o) return;
+          unsub = o.cap.collection(o.col).onSnapshot((q) => {
+            const logs = q.docs.map(d => d.data()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            ov.querySelector('#h-list').innerHTML = logs.map(l => `<div class="bg-pitch-950/90 border border-pitch-700 rounded-xl px-3 py-2 text-gray-200"><span class="text-gray-500">${new Date(l.createdAt || 0).toLocaleDateString('it-IT')}</span> ${l.icon || ''} ${l.text}</div>`).join('') || '<div class="text-gray-500">Nessun evento.</div>';
+          }, () => {});
+        };
+        if (opts.length) { ov.querySelector('#h-sel').onchange = load; load(); }
+        ov.querySelector('#h-close').onclick = () => { stop(); ov.remove(); };
+      };
+      // Cambio password
+      $('btn-logout').insertAdjacentHTML('beforebegin', '<button id="btn-pwd" class="px-3 py-2 rounded-xl bg-pitch-700 border border-gold-500/40 text-gold-400 text-xs font-bold">🔑</button>');
+      $('btn-pwd').onclick = () => {
+        const ov = document.createElement('div'); ov.className = 'fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4';
+        ov.innerHTML = '<div class="glass-card rounded-2xl p-5 w-full max-w-sm space-y-3"><div class="font-display text-xl text-gold-400">Cambia password</div><input id="np" type="password" maxlength="40" placeholder="Nuova password (min. 4)" class="w-full bg-pitch-950/80 border border-pitch-600 rounded-xl px-4 py-3 text-sm text-white outline-none"><button id="np-ok" class="btn-gold w-full py-3 rounded-xl text-sm font-bold">Salva</button><button id="np-no" class="w-full py-3 rounded-xl bg-pitch-700 border border-gold-500/40 text-gold-400 text-sm font-bold">Annulla</button></div>';
+        document.body.appendChild(ov);
+        ov.querySelector('#np-no').onclick = () => ov.remove();
+        ov.querySelector('#np-ok').onclick = async () => {
+          const pw = ov.querySelector('#np').value; if (pw.length < 4) return showToast('Password: almeno 4 caratteri.', 'info');
+          const cap = ONLINE.cap, nid = await sha(pw);
+          if ((await cap.doc('accounts/' + nid).get()).exists) return showToast('Questa password è già usata.', 'info');
+          const old = await cap.doc('accounts/' + account.id).get(), d = old.exists ? old.data() : { name: account.name };
+          await cap.doc('accounts/' + nid).set({ ...d, uid: account.uid, lastSeen: Date.now() });
+          await cap.doc('accounts/' + account.id).delete();
+          account.id = nid; try { localStorage.setItem(ACC_KEY, JSON.stringify({ id: nid, name: account.name, uid: account.uid })); } catch (e) {}
+          ov.remove(); showToast('Password cambiata!', 'gold');
+        };
+      };
+
+      initFirebase().then(autoLogin);
+    });
+  </script>
+</body>
+</html>
